@@ -2,6 +2,7 @@
 
 import {
   useGetActivityQuery,
+  useGetAgentBigWinsQuery,
   useGetSummaryQuery,
 } from "@/store/api/agentApi";
 
@@ -11,9 +12,36 @@ export default function AgentDashboardPage() {
     page: 1,
     limit: 30,
   });
+  const { data: bigWins } = useGetAgentBigWinsQuery(undefined, {
+    pollingInterval: 20_000,
+  });
 
   return (
     <div className="flex flex-col gap-5">
+      {(bigWins?.items?.length ?? 0) > 0 ? (
+        <div className="rounded-xl border border-[#d4af37]/45 bg-[#0c140f] px-4 py-3">
+          <p className="text-[0.65rem] font-semibold tracking-[0.16em] text-[#d4af37]">
+            BIG WINS · DOWNLINE
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {bigWins!.items.slice(0, 5).map((w) => (
+              <li
+                key={w.id}
+                className="flex flex-wrap items-center justify-between gap-2 text-sm text-[#f5efe0]"
+              >
+                <span>
+                  {w.username}{" "}
+                  <span className="text-[#8a8070]">#{w.playerId}</span>
+                </span>
+                <span className="font-semibold tabular-nums text-[#e8c547]">
+                  {fmt(w.amountMmk)} MMK
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <div>
         <h2 className="font-[family-name:var(--font-cinzel)] text-[1.5rem] font-semibold tracking-[0.14em] text-[#e8c547]">
           WIN / LOSE

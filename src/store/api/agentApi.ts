@@ -113,6 +113,23 @@ export const agentApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["AgentSubs"],
     }),
+    getAgentBigWins: build.query<
+      {
+        items: Array<{
+          id: number;
+          playerId: number;
+          username: string;
+          nickname: string;
+          amountMmk: string;
+          gameId: number | null;
+          createdAt: string;
+        }>;
+      },
+      void
+    >({
+      query: () => ({ url: "/agent/big-wins", params: { limit: 20 } }),
+      providesTags: ["AgentBigWins"],
+    }),
   }),
 });
 
@@ -124,4 +141,5 @@ export const {
   useAdjustBalanceMutation,
   useGetSubAgentsQuery,
   useCreateSubAgentMutation,
+  useGetAgentBigWinsQuery,
 } = agentApi;
