@@ -1,0 +1,121 @@
+"use client";
+
+import {
+  useGetActivityQuery,
+  useGetSummaryQuery,
+} from "@/store/api/agentApi";
+
+export default function AgentDashboardPage() {
+  const { data: summary, isFetching: sumLoading } = useGetSummaryQuery();
+  const { data: activity, isFetching: actLoading } = useGetActivityQuery({
+    page: 1,
+    limit: 30,
+  });
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h2 className="font-[family-name:var(--font-cinzel)] text-[1.5rem] font-semibold tracking-[0.14em] text-[#e8c547]">
+          WIN / LOSE
+        </h2>
+        <p className="mt-1 text-sm text-[#9a9280]">
+          Your downline players only
+          {sumLoading || actLoading ? " · refreshing…" : ""}
+        </p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat label="PLAYERS" value={String(summary?.playerCount ?? "—")} />
+        <Stat
+          label="TOTAL BET (LOSE SIDE)"
+          value={summary ? `${fmt(summary.totalBetMmk)} MMK` : "—"}
+        />
+        <Stat
+          label="TOTAL WIN"
+          value={summary ? `${fmt(summary.totalWinMmk)} MMK` : "—"}
+        />
+        <Stat
+          label="NET (WIN − BET)"
+          value={summary ? `${fmt(summary.netMmk)} MMK` : "—"}
+        />
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-[#d4af37]/35 bg-[#0c0c0c]">
+        <table className="w-full min-w-[640px] border-collapse text-left">
+          <thead>
+            <tr className="bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] text-[#1a1204]">
+              <th className="px-4 py-3 text-[0.68rem] font-extrabold tracking-[0.14em]">
+                TIME
+              </th>
+              <th className="px-4 py-3 text-[0.68rem] font-extrabold tracking-[0.14em]">
+                PLAYER
+              </th>
+              <th className="px-4 py-3 text-[0.68rem] font-extrabold tracking-[0.14em]">
+                KIND
+              </th>
+              <th className="px-4 py-3 text-[0.68rem] font-extrabold tracking-[0.14em]">
+                AMOUNT MMK
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {(activity?.items ?? []).length === 0 ? (
+              <tr>
+                <td
+                  colSpan={4}
+                  className="px-4 py-10 text-center text-sm text-[#8a8070]"
+                >
+                  No win/lose activity yet.
+                </td>
+              </tr>
+            ) : (
+              activity!.items.map((row) => (
+                <tr key={row.id} className="border-t border-[#2a2418]">
+                  <td className="px-4 py-3 text-sm text-[#c5bba3]">
+                    {new Date(row.createdAt).toLocaleString("en-GB")}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-[#f5efe0]">
+                    {row.username}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[0.68rem] font-semibold ${
+                        row.kind === "Win"
+                          ? "border-[#2ecc71]/40 text-[#7dffa3]"
+                          : "border-[#e74c3c]/40 text-[#ff8f8f]"
+                      }`}
+                    >
+                      {row.kind}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-sm tabular-nums text-[#f5efe0]">
+                    {fmt(row.amountMmk)}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-[#2f291c] bg-[#101010] px-4 py-3">
+      <p className="text-[0.58rem] font-semibold tracking-[0.14em] text-[#8a8070]">
+        {label}
+      </p>
+      <p className="mt-2 text-lg font-semibold tabular-nums text-[#e8c547]">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function fmt(n: string | number) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return String(n);
+  return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
