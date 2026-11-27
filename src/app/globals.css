@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-cinzel: "Cinzel", serif;
+  --font-manrope: "Manrope", sans-serif;
   --sd-bg: #050505;
   --sd-panel: #0e0e0e;
   --sd-gold: #d4af37;
@@ -157,4 +159,17 @@ body {
 
 .sd-dash-card {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+@keyframes sd-nav-progress {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.sd-nav-progress {
+  animation: sd-nav-progress 0.9s ease-in-out infinite;
 }

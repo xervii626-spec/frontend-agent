@@ -7,14 +7,28 @@ import {
 } from "@/store/api/agentApi";
 
 export default function AgentDashboardPage() {
-  const { data: summary, isFetching: sumLoading } = useGetSummaryQuery();
-  const { data: activity, isFetching: actLoading } = useGetActivityQuery({
+  const { data: summary, isLoading: sumLoading, isFetching: sumRefreshing } =
+    useGetSummaryQuery();
+  const {
+    data: activity,
+    isLoading: actLoading,
+    isFetching: actRefreshing,
+  } = useGetActivityQuery({
     page: 1,
     limit: 30,
   });
   const { data: bigWins } = useGetAgentBigWinsQuery(undefined, {
     pollingInterval: 20_000,
   });
+
+  if (sumLoading && actLoading) {
+    return (
+      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
+        <span className="size-8 animate-spin rounded-full border-2 border-[#d4af37]/25 border-t-[#d4af37]" />
+        <p className="text-sm tracking-[0.16em] text-[#d4af37]">Loading…</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -48,7 +62,7 @@ export default function AgentDashboardPage() {
         </h2>
         <p className="mt-1 text-sm text-[#9a9280]">
           Your downline players only
-          {sumLoading || actLoading ? " · refreshing…" : ""}
+          {sumRefreshing || actRefreshing ? " · refreshing…" : ""}
         </p>
       </div>
 

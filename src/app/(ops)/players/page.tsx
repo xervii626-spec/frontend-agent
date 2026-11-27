@@ -5,12 +5,15 @@ import {
   useAdjustBalanceMutation,
   useCreatePlayerMutation,
   useGetPlayersQuery,
+  useGetSummaryQuery,
 } from "@/store/api/agentApi";
 
 export default function AgentPlayersPage() {
-  const { data, isFetching, refetch } = useGetPlayersQuery();
+  const { data, isLoading, isFetching, refetch } = useGetPlayersQuery();
+  const { data: summary } = useGetSummaryQuery();
   const [createPlayer, { isLoading: creating }] = useCreatePlayerMutation();
   const [adjust, { isLoading: adjusting }] = useAdjustBalanceMutation();
+  const mmkPerUsd = Number(summary?.mmkPerUsd || 4500);
 
   const [username, setUsername] = useState("");
   const [nickname, setNickname] = useState("");
@@ -38,8 +41,12 @@ export default function AgentPlayersPage() {
   }
 
   async function onAdjust(id: number, direction: "credit" | "debit") {
-    const amount = window.prompt(`USD amount to ${direction}?`);
-    if (!amount || !/^\d+(\.\d{1,4})?$/.test(amount)) return;
+    const amountMmk = window.prompt(`MMK amount to ${direction}?`);
+    if (!amountMmk || !/^\d+(\.\d{1,2})?$/.test(amountMmk)) return;
+    const mmk = Number(amountMmk);
+    if (!Number.isFinite(mmk) || mmk <= 0 || !mmkPerUsd) return;
+    // Wallet API still stores USD; convert MMK → USD for the request
+    const amount = (mmk / mmkPerUsd).toFixed(4);
     setError(null);
     try {
       await adjust({ id, direction, amount }).unwrap();
@@ -100,56 +107,76 @@ export default function AgentPlayersPage() {
       ) : null}
       {msg ? <p className="text-sm text-[#7dffa3]">{msg}</p> : null}
 
-      <div className="overflow-hidden rounded-xl border border-[#d4af37]/35 bg-[#0c0c0c]">
-        <table className="w-full min-w-[640px] border-collapse text-left">
-          <thead>
-            <tr className="bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] text-[#1a1204]">
-              <th className="px-4 py-3 text-[0.68rem] font-extrabold">USER</th>
-              <th className="px-4 py-3 text-[0.68rem] font-extrabold">NICK</th>
-              <th className="px-4 py-3 text-[0.68rem] font-extrabold">BALANCE</th>
-              <th className="px-4 py-3 text-center text-[0.68rem] font-extrabold">
-                ACTIONS
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {(data?.items ?? []).map((p) => (
-              <tr key={p.id} className="border-t border-[#2a2418]">
-                <td className="px-4 py-3 text-sm text-[#f5efe0]">
-                  {p.username}
-                  <span className="ml-2 text-[0.65rem] text-[#8a8070]">
-                    #{p.id}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-sm text-[#c5bba3]">{p.nickname}</td>
-                <td className="px-4 py-3 text-sm tabular-nums">
-                  {Number(p.wallet?.realBalance ?? 0).toFixed(2)} USD
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex justify-center gap-2">
-                    <button
-                      type="button"
-                      disabled={adjusting}
-                      onClick={() => onAdjust(p.id, "credit")}
-                      className="rounded border border-[#2ecc71]/40 px-2 py-1 text-[0.65rem] text-[#7dffa3]"
-                    >
-                      CREDIT
-                    </button>
-                    <button
-                      type="button"
-                      disabled={adjusting}
-                      onClick={() => onAdjust(p.id, "debit")}
-                      className="rounded border border-[#e74c3c]/40 px-2 py-1 text-[0.65rem] text-[#ff8f8f]"
-                    >
-                      DEBIT
-                    </button>
-                  </div>
-                </td>
+      {isLoading && !data ? (
+        <div className="flex min-h-[30vh] flex-col items-center justify-center gap-3">
+          <span className="size-8 animate-spin rounded-full border-2 border-[#d4af37]/25 border-t-[#d4af37]" />
+          <p className="text-sm tracking-[0.16em] text-[#d4af37]">Loading…</p>
+        </div>
+      ) : (
+        <div
+          className={`overflow-hidden rounded-xl border border-[#d4af37]/35 bg-[#0c0c0c] transition-opacity ${
+            isFetching ? "opacity-80" : "opacity-100"
+          }`}
+        >
+          <table className="w-full min-w-[640px] border-collapse text-left">
+            <thead>
+              <tr className="bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] text-[#1a1204]">
+                <th className="px-4 py-3 text-[0.68rem] font-extrabold">USER</th>
+                <th className="px-4 py-3 text-[0.68rem] font-extrabold">NICK</th>
+                <th className="px-4 py-3 text-[0.68rem] font-extrabold">
+                  BALANCE
+                </th>
+                <th className="px-4 py-3 text-center text-[0.68rem] font-extrabold">
+                  ACTIONS
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {(data?.items ?? []).map((p) => (
+                <tr key={p.id} className="border-t border-[#2a2418]">
+                  <td className="px-4 py-3 text-sm text-[#f5efe0]">
+                    {p.username}
+                    <span className="ml-2 text-[0.65rem] text-[#8a8070]">
+                      #{p.id}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-[#c5bba3]">
+                    {p.nickname}
+                  </td>
+                  <td className="px-4 py-3 text-sm tabular-nums text-[#e8c547]">
+                    {(
+                      Number(p.wallet?.realBalance ?? 0) * mmkPerUsd
+                    ).toLocaleString("en-US", {
+                      maximumFractionDigits: 0,
+                    })}{" "}
+                    MMK
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-center gap-2">
+                      <button
+                        type="button"
+                        disabled={adjusting}
+                        onClick={() => onAdjust(p.id, "credit")}
+                        className="rounded border border-[#2ecc71]/40 px-2 py-1 text-[0.65rem] text-[#7dffa3]"
+                      >
+                        CREDIT
+                      </button>
+                      <button
+                        type="button"
+                        disabled={adjusting}
+                        onClick={() => onAdjust(p.id, "debit")}
+                        className="rounded border border-[#e74c3c]/40 px-2 py-1 text-[0.65rem] text-[#ff8f8f]"
+                      >
+                        DEBIT
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

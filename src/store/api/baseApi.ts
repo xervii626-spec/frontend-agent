@@ -11,6 +11,11 @@ import { clearAuthSession, patchTokens } from "@/lib/auth-storage";
 
 function resolveApiBase(): string {
   const fromEnv = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+  // In dev the browser calls this Next server. next.config proxies /agent/*
+  // to API_UPSTREAM_URL, which is the same API the admin app writes to.
+  if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") {
+    return "";
+  }
   if (fromEnv) return fromEnv;
   if (process.env.NODE_ENV === "production") {
     throw new Error("NEXT_PUBLIC_API_URL is required in production");
@@ -105,6 +110,22 @@ const baseQueryWithReauth: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["AgentMe", "AgentPlayers", "AgentSubs", "AgentDashboard", "AgentBigWins"],
+  // Keep pages instant when moving around. Show cached data first;
+  // background refetch updates quietly.
+  keepUnusedDataFor: 300,
+  refetchOnFocus: false,
+  refetchOnReconnect: false,
+  refetchOnMountOrArgChange: false,
+  tagTypes: [
+    "AgentMe",
+    "AgentPlayers",
+    "AgentSubs",
+    "AgentDashboard",
+    "AgentBigWins",
+    "AgentLeaderboard",
+    "AgentPayments",
+  ],
   endpoints: () => ({}),
 });
+
+export { resolveApiBase };
