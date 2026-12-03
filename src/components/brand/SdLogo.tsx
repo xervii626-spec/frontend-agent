@@ -8,11 +8,11 @@ type SdLogoProps = {
 export function SdLogo({ size = 96, className = "" }: SdLogoProps) {
   return (
     <Image
-      src="/brand/sd-logo-circle.jpg"
+      src="/brand/sd-logo-gold.png"
       alt="Shwe Dunn"
       width={size}
       height={size}
-      className={`rounded-full object-cover shadow-[0_0_28px_rgba(212,175,55,0.45)] ${className}`}
+      className={`object-contain drop-shadow-[0_4px_14px_rgba(196,154,42,0.4)] ${className}`}
       priority
     />
   );
