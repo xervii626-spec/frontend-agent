@@ -1,148 +1,320 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  DataTable,
+  useClientPage,
+  type DataColumn,
+} from "@/components/table/DataTable";
+import {
+  SubAgentFormModal,
+  type SubAgentFormValues,
+} from "@/components/sub-agents/SubAgentFormModal";
 import { useAppSelector } from "@/store/hooks";
 import {
   useCreateSubAgentMutation,
   useGetSubAgentsQuery,
 } from "@/store/api/agentApi";
+import { extractApiError } from "@/lib/extractApiError";
+
+type StatusFilter = "all" | "Active" | "Blocked";
+
+type SubAgentRow = {
+  id: number;
+  username: string;
+  displayName: string;
+  role?: string;
+  isActive: boolean;
+  playerCount: number;
+  createdAt?: string;
+};
 
 export default function SubAgentsPage() {
   const role = useAppSelector((s) => s.auth.agent?.role);
-  const { data, isLoading, isFetching } = useGetSubAgentsQuery(undefined, {
-    skip: role !== "master_agent",
-  });
-  const [createSub, { isLoading }] = useCreateSubAgentMutation();
+  const { data, isLoading, isFetching, isError, error, refetch } =
+    useGetSubAgentsQuery(undefined, {
+      skip: role !== "master_agent",
+    });
+  const [createSub, { isLoading: creating }] = useCreateSubAgentMutation();
 
-  const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [formOpen, setFormOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (data?.items ?? []).filter((s) => {
+      if (statusFilter === "Active" && !s.isActive) return false;
+      if (statusFilter === "Blocked" && s.isActive) return false;
+      if (!q) return true;
+      const hay = `${s.username} ${s.displayName} #${s.id}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [data?.items, query, statusFilter]);
+
+  const page = useClientPage(filtered, 20);
+
+  useEffect(() => {
+    page.setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, statusFilter]);
+
+  const columns = useMemo<DataColumn<SubAgentRow>[]>(
+    () => [
+      {
+        key: "username",
+        header: "USER",
+        render: (row) => (
+          <p className="text-sm font-semibold text-[#f5efe0]">{row.username}</p>
+        ),
+      },
+      {
+        key: "displayName",
+        header: "NAME",
+        render: (row) => (
+          <span className="text-sm text-[#e8e0d0]">{row.displayName}</span>
+        ),
+      },
+      {
+        key: "playerCount",
+        header: "PLAYERS",
+        render: (row) => (
+          <span className="text-sm tabular-nums text-[#f5efe0]">
+            {row.playerCount}
+          </span>
+        ),
+      },
+      {
+        key: "createdAt",
+        header: "CREATED",
+        render: (row) => (
+          <span className="text-sm tabular-nums text-[#c5bba3]">
+            {formatCreated(row.createdAt)}
+          </span>
+        ),
+      },
+      {
+        key: "status",
+        header: "STATUS",
+        render: (row) => (
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.68rem] font-semibold ${
+              row.isActive
+                ? "border-[#2ecc71]/40 bg-[rgba(22,90,50,0.4)] text-[#7dffa3]"
+                : "border-[#e74c3c]/45 bg-[rgba(120,30,30,0.4)] text-[#ff8f8f]"
+            }`}
+          >
+            <span
+              className={`size-1.5 rounded-full ${
+                row.isActive ? "bg-[#2ecc71]" : "bg-[#e74c3c]"
+              }`}
+              aria-hidden
+            />
+            {row.isActive ? "Active" : "Blocked"}
+          </span>
+        ),
+      },
+    ],
+    [],
+  );
 
   if (role !== "master_agent") {
     return (
-      <p className="text-sm text-[#ff8f8f]">
+      <p className="rounded-lg border border-[#e74c3c]/40 bg-[rgba(120,30,30,0.25)] px-3 py-2 text-sm text-[#ff8f8f]">
         Only Master Agents can manage Sub-Agents.
       </p>
     );
   }
 
-  async function onCreate(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    try {
-      await createSub({
-        username: username.trim(),
-        displayName: displayName.trim(),
-        password,
-      }).unwrap();
-      setUsername("");
-      setDisplayName("");
-      setPassword("");
-    } catch (err) {
-      const data =
-        err && typeof err === "object" && "data" in err
-          ? (err as { data?: { message?: string } }).data
-          : null;
-      setError(data?.message || "Could not create sub-agent");
-    }
+  async function onFormSubmit(values: SubAgentFormValues) {
+    setActionError(null);
+    await createSub(values).unwrap();
   }
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="font-[family-name:var(--font-cinzel)] text-[1.5rem] font-semibold tracking-[0.14em] text-[#e8c547]">
+        <h2 className="font-[family-name:var(--font-cinzel)] text-[1.75rem] font-semibold tracking-[0.14em] text-[#e8c547]">
           SUB-AGENTS
         </h2>
-        <p className="mt-1 text-sm text-[#9a9280]">
+        <div className="mt-2 h-px max-w-[140px] bg-gradient-to-r from-[#d4af37] via-[#d4af37]/70 to-transparent" />
+        <p className="mt-2 text-sm text-[#9a9280]">
           Create leaf agents (players only — no further agents)
+          {typeof data?.items?.length === "number"
+            ? ` · ${data.items.length} total`
+            : ""}
           {isFetching ? " · refreshing…" : ""}
         </p>
       </div>
 
-      <form
-        onSubmit={onCreate}
-        className="grid gap-3 rounded-xl border border-[#d4af37]/35 bg-[#0c0c0c] p-4 sm:grid-cols-4"
-      >
-        <input
-          placeholder="Username"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          className="rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2 text-sm"
-        />
-        <input
-          placeholder="Display name"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          className="rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2 text-sm"
-        />
-        <input
-          placeholder="Password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2 text-sm"
-        />
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="rounded-md bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] px-3 py-2 text-sm font-extrabold text-[#1a1205] disabled:opacity-50"
-        >
-          {isLoading ? "…" : "CREATE SUB"}
-        </button>
-      </form>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <div className="relative min-w-0 flex-1 basis-[220px]">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#d4af37]">
+            <SearchIcon />
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search username or name…"
+            className="sd-input w-full rounded-lg border border-[#3a3220] bg-[#101010] py-2.5 pl-11 pr-3 text-sm text-[#f5efe0] placeholder:text-[#8a8070]"
+          />
+        </div>
 
-      {error ? <p className="text-sm text-[#ff8f8f]">{error}</p> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterChip
+            active={statusFilter === "Active"}
+            onClick={() =>
+              setStatusFilter(statusFilter === "Active" ? "all" : "Active")
+            }
+            tone="green"
+          >
+            <span className="size-1.5 rounded-full bg-[#2ecc71]" aria-hidden />
+            ACTIVE
+          </FilterChip>
+          <FilterChip
+            active={statusFilter === "Blocked"}
+            onClick={() =>
+              setStatusFilter(statusFilter === "Blocked" ? "all" : "Blocked")
+            }
+            tone="red"
+          >
+            <span className="size-1.5 rounded-full bg-[#e74c3c]" aria-hidden />
+            BLOCKED
+          </FilterChip>
 
-      {isLoading && !data ? (
-        <div className="flex min-h-[30vh] flex-col items-center justify-center gap-3">
-          <span className="size-8 animate-spin rounded-full border-2 border-[#d4af37]/25 border-t-[#d4af37]" />
-          <p className="text-sm tracking-[0.16em] text-[#d4af37]">Loading…</p>
+          <button
+            type="button"
+            onClick={() => setFormOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#d4af37]/45 bg-[#121212] px-3 py-2 text-[0.72rem] font-semibold tracking-[0.12em] text-[#e8c547] transition hover:border-[#d4af37]/75"
+          >
+            <PlusIcon />
+            CREATE
+          </button>
+        </div>
+      </div>
+
+      {actionError ? (
+        <p className="rounded-lg border border-[#e74c3c]/40 bg-[rgba(120,30,30,0.25)] px-3 py-2 text-sm text-[#ff8f8f]">
+          {actionError}
+        </p>
+      ) : null}
+
+      {isError && !data ? (
+        <div className="rounded-xl border border-[#e74c3c]/40 bg-[rgba(120,30,30,0.2)] px-4 py-6 text-center">
+          <p className="text-sm text-[#ff8f8f]">
+            {extractApiError(error, "Could not load sub-agents.")}
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-3 rounded-md border border-[#d4af37]/50 px-3 py-1.5 text-xs font-semibold text-[#e8c547]"
+          >
+            Retry
+          </button>
         </div>
       ) : (
-        <div
-          className={`overflow-hidden rounded-xl border border-[#d4af37]/35 bg-[#0c0c0c] transition-opacity ${
-            isFetching ? "opacity-80" : "opacity-100"
-          }`}
-        >
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] text-[#1a1204]">
-                <th className="px-4 py-3 text-[0.68rem] font-extrabold">USER</th>
-                <th className="px-4 py-3 text-[0.68rem] font-extrabold">NAME</th>
-                <th className="px-4 py-3 text-[0.68rem] font-extrabold">
-                  PLAYERS
-                </th>
-                <th className="px-4 py-3 text-[0.68rem] font-extrabold">
-                  STATUS
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(data?.items ?? []).map((s) => (
-                <tr key={s.id} className="border-t border-[#2a2418]">
-                  <td className="px-4 py-3 text-sm text-[#f5efe0]">
-                    {s.username}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-[#c5bba3]">
-                    {s.displayName}
-                  </td>
-                  <td className="px-4 py-3 text-sm tabular-nums">
-                    {s.playerCount}
-                  </td>
-                  <td className="px-4 py-3 text-sm">
-                    {s.isActive ? (
-                      <span className="text-[#7dffa3]">Active</span>
-                    ) : (
-                      <span className="text-[#ff8f8f]">Blocked</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className={isFetching ? "opacity-80 transition-opacity" : ""}>
+          <DataTable
+            columns={columns}
+            rows={page.rows}
+            rowKey={(row) => row.id}
+            loading={isLoading && !data}
+            loadingText="Loading sub-agents…"
+            emptyText="No sub-agents match your filters."
+            minWidthClass="min-w-[640px]"
+            page={page.page}
+            limit={page.limit}
+            total={page.total}
+            onPageChange={page.setPage}
+            onLimitChange={page.setLimit}
+          />
         </div>
       )}
+
+      {formOpen ? (
+        <SubAgentFormModal
+          busy={creating}
+          onClose={() => setFormOpen(false)}
+          onSubmit={onFormSubmit}
+        />
+      ) : null}
     </div>
+  );
+}
+
+function formatCreated(iso?: string) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function FilterChip({
+  children,
+  active,
+  onClick,
+  tone,
+}: {
+  children: React.ReactNode;
+  active: boolean;
+  onClick: () => void;
+  tone: "green" | "red";
+}) {
+  const activeClass =
+    tone === "green"
+      ? "border-[#2ecc71]/55 bg-[rgba(22,90,50,0.35)] text-[#7dffa3]"
+      : "border-[#e74c3c]/55 bg-[rgba(120,30,30,0.35)] text-[#ff8f8f]";
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-[0.68rem] font-semibold tracking-[0.12em] transition ${
+        active
+          ? activeClass
+          : "border-[#3a3220] bg-[#121212] text-[#c5bba3] hover:border-[#d4af37]/40"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden
+    >
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16.5 16.5 4 4" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      aria-hidden
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
   );
 }

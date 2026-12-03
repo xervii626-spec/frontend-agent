@@ -3,23 +3,26 @@
 import { AuthGuard } from "@/components/auth/AuthGuard";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { AgentHeader } from "@/components/layout/AgentHeader";
-import {
-  NavTransitionProvider,
-  PageOpening,
-  useNavTransition,
-} from "@/components/layout/NavTransition";
+import { BigWinToastHost } from "@/components/ui/BigWinToastHost";
+import { NavTransitionProvider } from "@/components/layout/NavTransition";
 import { useAgentRealtime } from "@/hooks/useAgentRealtime";
 
 function OpsRealtimeBridge({ children }: { children: React.ReactNode }) {
-  useAgentRealtime();
-  return <>{children}</>;
+  const { bigWinToasts, dismissBigWin } = useAgentRealtime();
+  return (
+    <>
+      {children}
+      <BigWinToastHost toasts={bigWinToasts} onDismiss={dismissBigWin} />
+    </>
+  );
 }
 
 function OpsMain({ children }: { children: React.ReactNode }) {
-  const { isNavigating } = useNavTransition();
+  // Keep children mounted during nav so RTK Query subscriptions stay warm.
+  // Progress bar lives in NavTransitionProvider.
   return (
-    <main className="flex-1 px-5 py-5 md:px-7 md:py-6">
-      {isNavigating ? <PageOpening /> : children}
+    <main className="flex min-h-0 flex-1 flex-col px-5 py-5 md:px-7 md:py-6">
+      {children}
     </main>
   );
 }

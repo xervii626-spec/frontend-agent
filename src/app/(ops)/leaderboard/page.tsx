@@ -1,10 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  DataTable,
+  useClientPage,
+  type DataColumn,
+} from "@/components/table/DataTable";
 import { useGetAgentLeaderboardQuery } from "@/store/api/agentApi";
+import { extractApiError } from "@/lib/extractApiError";
 
 type Metric = "win" | "bet" | "net" | "biggest";
 type Period = "day" | "week" | "all";
+
+type LeaderboardRow = {
+  rank: number;
+  playerId?: number;
+  displayName: string;
+  username?: string;
+  valueUsd: string;
+  valueMmk: string;
+};
 
 const METRICS: { id: Metric; label: string }[] = [
   { id: "win", label: "TOP WIN" },
@@ -22,9 +37,59 @@ const PERIODS: { id: Period; label: string }[] = [
 export default function AgentLeaderboardPage() {
   const [metric, setMetric] = useState<Metric>("win");
   const [period, setPeriod] = useState<Period>("day");
-  const { data, isLoading, isFetching } = useGetAgentLeaderboardQuery(
-    { metric, period, limit: 50 },
-    { pollingInterval: 30_000 },
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    function onVis() {
+      setVisible(document.visibilityState === "visible");
+    }
+    onVis();
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  const { data, isLoading, isFetching, isError, error, refetch } =
+    useGetAgentLeaderboardQuery(
+      { metric, period, limit: 50 },
+      { pollingInterval: visible ? 60_000 : 0 },
+    );
+
+  const page = useClientPage(data?.items ?? [], 20);
+
+  const columns = useMemo<DataColumn<LeaderboardRow>[]>(
+    () => [
+      {
+        key: "rank",
+        header: "RANK",
+        render: (row) => (
+          <span className="text-sm font-semibold tabular-nums text-[#e8c547]">
+            {row.rank}
+          </span>
+        ),
+      },
+      {
+        key: "player",
+        header: "PLAYER",
+        render: (row) => (
+          <span className="text-sm text-[#f5efe0]">
+            {row.displayName}
+            {row.username ? (
+              <span className="ml-2 text-[#8a8070]">@{row.username}</span>
+            ) : null}
+          </span>
+        ),
+      },
+      {
+        key: "valueMmk",
+        header: "VALUE MMK",
+        render: (row) => (
+          <span className="text-sm tabular-nums text-[#f5efe0]">
+            {fmt(row.valueMmk)}
+          </span>
+        ),
+      },
+    ],
+    [],
   );
 
   return (
@@ -80,61 +145,34 @@ export default function AgentLeaderboardPage() {
         ))}
       </div>
 
-      {!isLoading || data ? (
-        <div
-          className={`overflow-hidden rounded-xl border border-[#d4af37]/35 bg-[#0c0c0c] transition-opacity ${
-            isFetching ? "opacity-80" : "opacity-100"
-          }`}
-        >
-          <table className="w-full min-w-[520px] border-collapse text-left">
-            <thead>
-              <tr className="bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] text-[#1a1204]">
-                <th className="px-4 py-3 text-[0.68rem] font-extrabold tracking-[0.14em]">
-                  RANK
-                </th>
-                <th className="px-4 py-3 text-[0.68rem] font-extrabold tracking-[0.14em]">
-                  PLAYER
-                </th>
-                <th className="px-4 py-3 text-[0.68rem] font-extrabold tracking-[0.14em]">
-                  VALUE MMK
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(data?.items ?? []).length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={3}
-                    className="px-4 py-10 text-center text-sm text-[#8a8070]"
-                  >
-                    No rankings yet for this filter.
-                  </td>
-                </tr>
-              ) : (
-                data!.items.map((row) => (
-                  <tr
-                    key={`${row.rank}-${row.playerId}`}
-                    className="border-t border-[#2a2418]"
-                  >
-                    <td className="px-4 py-3 text-sm font-semibold tabular-nums text-[#e8c547]">
-                      {row.rank}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-[#f5efe0]">
-                      {row.displayName}
-                      {row.username ? (
-                        <span className="ml-2 text-[#8a8070]">
-                          @{row.username}
-                        </span>
-                      ) : null}
-                    </td>
-                    <td className="px-4 py-3 text-sm tabular-nums text-[#f5efe0]">
-                      {fmt(row.valueMmk)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {isError && !data ? (
+        <div className="rounded-xl border border-[#e74c3c]/40 bg-[rgba(120,30,30,0.2)] px-4 py-6 text-center">
+          <p className="text-sm text-[#ff8f8f]">
+            {extractApiError(error, "Could not load leaderboard.")}
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-3 rounded-md border border-[#d4af37]/50 px-3 py-1.5 text-xs font-semibold text-[#e8c547]"
+          >
+            Retry
+          </button>
+        </div>
+      ) : !isLoading || data ? (
+        <div className={isFetching ? "opacity-80 transition-opacity" : ""}>
+          <DataTable
+            columns={columns}
+            rows={page.rows}
+            rowKey={(row) => `${row.rank}-${row.playerId ?? row.displayName}`}
+            loading={isLoading && !data}
+            emptyText="No rankings yet for this filter."
+            minWidthClass="min-w-[520px]"
+            page={page.page}
+            limit={page.limit}
+            total={page.total}
+            onPageChange={page.setPage}
+            onLimitChange={page.setLimit}
+          />
         </div>
       ) : null}
     </div>

@@ -2,6 +2,8 @@ import { baseApi } from "./baseApi";
 
 export type WinLoseSummary = {
   playerCount: number;
+  pendingDeposits: number;
+  pendingWithdrawals: number;
   totalBetUsd: string;
   totalWinUsd: string;
   totalBetMmk: string;
@@ -9,6 +11,8 @@ export type WinLoseSummary = {
   netUsd: string;
   netMmk: string;
   mmkPerUsd: string;
+  walletCurrency?: string;
+  displayCurrency?: string;
 };
 
 export type ActivityItem = {
@@ -18,10 +22,13 @@ export type ActivityItem = {
   username: string;
   nickname: string;
   kind: "Win" | "Lose" | string;
+  activity?: "Bet" | "Win" | string;
+  direction?: string;
   amountUsd: string;
   amountMmk: string;
   gameId: number | null;
   status: string;
+  statusLabel?: string;
 };
 
 export type AgentPlayer = {
@@ -38,7 +45,7 @@ export const agentApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getSummary: build.query<WinLoseSummary, void>({
       query: () => "/agent/dashboard/summary",
-      providesTags: ["AgentDashboard"],
+      providesTags: ["AgentSummary"],
     }),
     getActivity: build.query<
       { page: number; limit: number; total: number; items: ActivityItem[] },
@@ -51,13 +58,31 @@ export const agentApi = baseApi.injectEndpoints({
           limit: params?.limit ?? 20,
         },
       }),
-      providesTags: ["AgentDashboard"],
+      providesTags: ["AgentActivity"],
     }),
     getPlayers: build.query<
-      { total: number; items: AgentPlayer[] },
-      void
+      {
+        page: number;
+        limit: number;
+        total: number;
+        items: AgentPlayer[];
+      },
+      {
+        page?: number;
+        limit?: number;
+        search?: string;
+        blocked?: "true" | "false";
+      } | void
     >({
-      query: () => ({ url: "/agent/players", params: { page: 1, limit: 100 } }),
+      query: (params) => ({
+        url: "/agent/players",
+        params: {
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 20,
+          ...(params?.search ? { search: params.search } : {}),
+          ...(params?.blocked ? { blocked: params.blocked } : {}),
+        },
+      }),
       providesTags: ["AgentPlayers"],
     }),
     createPlayer: build.mutation<
@@ -69,10 +94,15 @@ export const agentApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["AgentPlayers", "AgentDashboard"],
+      invalidatesTags: ["AgentPlayers", "AgentSummary"],
     }),
     adjustBalance: build.mutation<
-      unknown,
+      {
+        playerId: number;
+        direction: string;
+        amount: string;
+        balance: { realBalance: string; bonusMoney: string };
+      },
       {
         id: number;
         direction: "credit" | "debit";
@@ -93,8 +123,10 @@ export const agentApi = baseApi.injectEndpoints({
           id: number;
           username: string;
           displayName: string;
+          role?: string;
           isActive: boolean;
           playerCount: number;
+          createdAt?: string;
         }>;
       },
       void
@@ -115,19 +147,29 @@ export const agentApi = baseApi.injectEndpoints({
     }),
     getAgentBigWins: build.query<
       {
+        page: number;
+        limit: number;
+        total: number;
         items: Array<{
           id: number;
           playerId: number;
           username: string;
           nickname: string;
+          amountUsd: string;
           amountMmk: string;
           gameId: number | null;
           createdAt: string;
         }>;
       },
-      void
+      { page?: number; limit?: number } | void
     >({
-      query: () => ({ url: "/agent/big-wins", params: { limit: 20 } }),
+      query: (params) => ({
+        url: "/agent/big-wins",
+        params: {
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 20,
+        },
+      }),
       providesTags: ["AgentBigWins"],
     }),
     getAgentLeaderboard: build.query<
@@ -162,91 +204,142 @@ export const agentApi = baseApi.injectEndpoints({
       void
     >({
       query: () => "/agent/payments/rate",
-      providesTags: ["AgentPayments"],
+      providesTags: ["AgentRate"],
     }),
-    getAgentPayments: build.query<
-      { page: number; limit: number; total: number; items: AgentPayment[] },
-      { status?: string; page?: number; limit?: number } | void
+    getPaymentMethods: build.query<
+      { items: AgentPaymentMethod[] },
+      { type?: "deposit" | "withdraw" } | void
     >({
       query: (params) => ({
-        url: "/agent/payments",
-        params: {
-          status: params?.status,
-          page: params?.page ?? 1,
-          limit: params?.limit ?? 20,
-        },
+        url: "/agent/payment-methods",
+        params: { type: params?.type },
       }),
-      providesTags: ["AgentPayments"],
+      providesTags: ["AgentPaymentMethods"],
     }),
-    createAgentPayment: build.mutation<
-      AgentPayment,
+    createPaymentMethod: build.mutation<
+      AgentPaymentMethod,
       {
-        playerId: number;
         type: "deposit" | "withdraw";
-        amountMmk: string;
-        method?: string;
-        reference?: string;
-        note?: string;
+        name: string;
+        phone?: string;
+        accountName?: string;
+        logoUrl?: string;
       }
     >({
       query: (body) => ({
-        url: "/agent/payments",
+        url: "/agent/payment-methods",
         method: "POST",
         body,
       }),
-      invalidatesTags: ["AgentPayments"],
+      invalidatesTags: ["AgentPaymentMethods"],
     }),
-    approveAgentPayment: build.mutation<
-      { payment: AgentPayment; balance?: { realBalance: string } },
-      { id: number; note?: string }
+    updatePaymentMethod: build.mutation<
+      AgentPaymentMethod,
+      {
+        id: number;
+        body: {
+          name?: string;
+          phone?: string | null;
+          accountName?: string | null;
+          isActive?: boolean;
+          logoUrl?: string | null;
+        };
+      }
     >({
-      query: ({ id, note }) => ({
-        url: `/agent/payments/${id}/approve`,
-        method: "POST",
-        body: { note },
+      query: ({ id, body }) => ({
+        url: `/agent/payment-methods/${id}`,
+        method: "PATCH",
+        body,
       }),
-      invalidatesTags: ["AgentPayments", "AgentPlayers"],
+      invalidatesTags: ["AgentPaymentMethods"],
     }),
-    rejectAgentPayment: build.mutation<
-      AgentPayment,
-      { id: number; note?: string }
-    >({
-      query: ({ id, note }) => ({
-        url: `/agent/payments/${id}/reject`,
-        method: "POST",
-        body: { note },
-      }),
-      invalidatesTags: ["AgentPayments"],
-    }),
-    cancelAgentPayment: build.mutation<AgentPayment, number>({
+    deletePaymentMethod: build.mutation<AgentPaymentMethod, number>({
       query: (id) => ({
-        url: `/agent/payments/${id}/cancel`,
-        method: "POST",
+        url: `/agent/payment-methods/${id}`,
+        method: "DELETE",
       }),
-      invalidatesTags: ["AgentPayments"],
+      invalidatesTags: ["AgentPaymentMethods"],
+    }),
+    getPlayerPayments: build.query<
+      {
+        page: number;
+        limit: number;
+        total: number;
+        items: PlayerPaymentRequest[];
+      },
+      { status?: string; type?: string; page?: number; limit?: number } | void
+    >({
+      query: (params) => ({
+        url: "/agent/player-payments",
+        params: {
+          status: params?.status,
+          type: params?.type,
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 50,
+        },
+      }),
+      providesTags: ["AgentPlayerPayments"],
+    }),
+    approvePlayerPayment: build.mutation<
+      { payment: PlayerPaymentRequest },
+      { id: number; note?: string }
+    >({
+      query: ({ id, note }) => ({
+        url: `/agent/player-payments/${id}/approve`,
+        method: "POST",
+        body: { note },
+      }),
+      // SSE also refreshes lists; keep mutation tags narrow to avoid storms.
+      invalidatesTags: ["AgentPlayerPayments", "AgentPlayers", "AgentSummary"],
+    }),
+    rejectPlayerPayment: build.mutation<
+      PlayerPaymentRequest,
+      { id: number; note?: string }
+    >({
+      query: ({ id, note }) => ({
+        url: `/agent/player-payments/${id}/reject`,
+        method: "POST",
+        body: { note },
+      }),
+      invalidatesTags: ["AgentPlayerPayments", "AgentSummary"],
     }),
   }),
 });
 
-export type AgentPayment = {
+export type AgentPaymentMethod = {
   id: number;
-  requesterId: number;
-  masterId: number;
-  playerId: number;
+  agentId: number;
   type: "deposit" | "withdraw" | string;
-  status: "pending" | "approved" | "rejected" | "cancelled" | string;
+  name: string;
+  phone: string | null;
+  accountName: string | null;
+  logoUrl?: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type PlayerPaymentRequest = {
+  id: number;
+  playerId: number;
+  agentId: number | null;
+  methodId: number | null;
+  type: "deposit" | "withdraw" | string;
+  status: string;
   amountMmk: string;
   amountUsd: string;
-  rateUsed: string;
   method: string | null;
+  methodPhone: string | null;
   reference: string | null;
-  requesterNote: string | null;
-  reviewerNote: string | null;
-  reviewedById: number | null;
-  reviewedAt: string | null;
+  playerNote: string | null;
   createdAt: string;
   player?: { id: number; username: string; nickname: string };
-  requester?: { id: number; username: string; displayName: string };
+  agent?: {
+    id: number;
+    username: string;
+    displayName: string;
+  } | null;
 };
 
 export const {
@@ -260,9 +353,11 @@ export const {
   useGetAgentBigWinsQuery,
   useGetAgentLeaderboardQuery,
   useGetPaymentRateQuery,
-  useGetAgentPaymentsQuery,
-  useCreateAgentPaymentMutation,
-  useApproveAgentPaymentMutation,
-  useRejectAgentPaymentMutation,
-  useCancelAgentPaymentMutation,
+  useGetPaymentMethodsQuery,
+  useCreatePaymentMethodMutation,
+  useUpdatePaymentMethodMutation,
+  useDeletePaymentMethodMutation,
+  useGetPlayerPaymentsQuery,
+  useApprovePlayerPaymentMutation,
+  useRejectPlayerPaymentMutation,
 } = agentApi;

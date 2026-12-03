@@ -1,22 +1,40 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { baseApi, resolveApiBase } from "@/store/api/baseApi";
+import type { BigWinToast } from "@/components/ui/BigWinToastHost";
 
 type AgentSsePayload = {
-  type?: "payment" | "activity" | string;
+  type?: "payment" | "activity" | "big_win" | string;
   action?: string;
   at?: string;
+  payload?: {
+    id: number;
+    playerId: number;
+    username: string;
+    nickname: string;
+    amountMmk: string;
+    thresholdMmk: string;
+    gameId?: number | null;
+  };
 };
 
 /**
- * Agent SSE via short ticket. Payment updates are instant (no throttle).
+ * Agent SSE via short ticket. Payment + activity + big-win updates.
+ * Payment invalidates immediately (throttled like admin) so the payments
+ * page updates as soon as a player deposit/withdraw arrives.
  */
 export function useAgentRealtime() {
   const dispatch = useAppDispatch();
   const token = useAppSelector((s) => s.auth.accessToken);
   const esRef = useRef<EventSource | null>(null);
+  const lastInvalidateAt = useRef({ activity: 0, payment: 0 });
+  const [bigWinToasts, setBigWinToasts] = useState<BigWinToast[]>([]);
+
+  const dismissBigWin = useCallback((id: number) => {
+    setBigWinToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   useEffect(() => {
     if (!token) {
@@ -55,11 +73,40 @@ export function useAgentRealtime() {
           } catch {
             return;
           }
+          const now = Date.now();
           if (payload.type === "payment") {
-            // Instant: refresh payment lists + player balances right away.
+            if (now - lastInvalidateAt.current.payment < 3_000) return;
+            lastInvalidateAt.current.payment = now;
             dispatch(
-              baseApi.util.invalidateTags(["AgentPayments", "AgentPlayers"]),
+              baseApi.util.invalidateTags([
+                "AgentPlayerPayments",
+                "AgentPlayers",
+                "AgentSummary",
+              ]),
             );
+            return;
+          }
+          if (payload.type === "activity") {
+            if (now - lastInvalidateAt.current.activity < 10_000) return;
+            lastInvalidateAt.current.activity = now;
+            dispatch(baseApi.util.invalidateTags(["AgentActivity"]));
+            return;
+          }
+          if (payload.type === "big_win" && payload.payload) {
+            const p = payload.payload;
+            setBigWinToasts((prev) => {
+              if (prev.some((t) => t.id === p.id)) return prev;
+              return [
+                {
+                  id: p.id,
+                  username: p.username,
+                  nickname: p.nickname,
+                  amountMmk: p.amountMmk,
+                  thresholdMmk: p.thresholdMmk,
+                },
+                ...prev,
+              ].slice(0, 5);
+            });
           }
         };
 
@@ -81,4 +128,6 @@ export function useAgentRealtime() {
       if (esRef.current === es) esRef.current = null;
     };
   }, [token, dispatch]);
+
+  return { bigWinToasts, dismissBigWin };
 }
