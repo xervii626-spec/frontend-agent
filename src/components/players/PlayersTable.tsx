@@ -19,6 +19,7 @@ type PlayersTableProps = {
   onLimitChange: (limit: number) => void;
   onLoadMore?: () => void;
   onAdjust?: (player: PlayerRow) => void;
+  onEdit?: (player: PlayerRow) => void;
 };
 
 const STATUS_CLASS: Record<PlayerStatus, string> = {
@@ -49,6 +50,7 @@ export function PlayersTable({
   onLimitChange,
   onLoadMore,
   onAdjust,
+  onEdit,
 }: PlayersTableProps) {
   const columns = useMemo<DataColumn<PlayerRow>[]>(
     () => [
@@ -110,9 +112,20 @@ export function PlayersTable({
         key: "actions",
         header: "ACTIONS",
         align: "center",
-        render: (p) =>
-          canAdjust ? (
-            <div className="flex items-center justify-center gap-1.5">
+        render: (p) => (
+          <div className="flex items-center justify-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Edit player"
+              title="Edit player"
+              disabled={busyId === p.id}
+              onClick={() => onEdit?.(p)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#d4af37]/45 px-2.5 text-[0.72rem] font-bold text-[#e8c547] transition hover:border-[#d4af37]/70 hover:bg-[rgba(120,90,20,0.25)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <EditIcon />
+              Edit
+            </button>
+            {canAdjust ? (
               <button
                 type="button"
                 aria-label="Adjust balance"
@@ -123,13 +136,14 @@ export function PlayersTable({
               >
                 <AdjustIcon />
               </button>
-            </div>
-          ) : (
-            <span className="text-[0.68rem] text-[#8a8070]">Use Payments</span>
-          ),
+            ) : (
+              <span className="text-[0.68rem] text-[#8a8070]">Use Payments</span>
+            )}
+          </div>
+        ),
       },
     ],
-    [busyId, canAdjust, mmkPerUsd, onAdjust],
+    [busyId, canAdjust, mmkPerUsd, onAdjust, onEdit],
   );
 
   const useInfinite = Boolean(onLoadMore);
@@ -160,6 +174,15 @@ function AdjustIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
       <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function EditIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+      <path d="M16.5 4.5 19.5 7.5 9 18l-4.2 1.2L6 15 16.5 4.5Z" />
+      <path d="m14.5 6.5 3 3" />
     </svg>
   );
 }

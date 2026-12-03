@@ -14,6 +14,7 @@ import { useAppSelector } from "@/store/hooks";
 import {
   useCreateSubAgentMutation,
   useGetSubAgentsQuery,
+  useUpdateSubAgentMutation,
 } from "@/store/api/agentApi";
 import { extractApiError } from "@/lib/extractApiError";
 
@@ -36,10 +37,12 @@ export default function SubAgentsPage() {
       skip: role !== "master_agent",
     });
   const [createSub, { isLoading: creating }] = useCreateSubAgentMutation();
+  const [updateSub, { isLoading: updating }] = useUpdateSubAgentMutation();
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [formOpen, setFormOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<SubAgentRow | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -115,6 +118,23 @@ export default function SubAgentsPage() {
           </span>
         ),
       },
+      {
+        key: "actions",
+        header: "ACTIONS",
+        align: "center",
+        render: (row) => (
+          <button
+            type="button"
+            aria-label="Edit sub-agent"
+            title="Edit sub-agent"
+            onClick={() => setEditTarget(row)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#d4af37]/45 px-2.5 text-[0.72rem] font-bold text-[#e8c547] transition hover:border-[#d4af37]/70 hover:bg-[rgba(120,90,20,0.25)]"
+          >
+            <EditIcon />
+            Edit
+          </button>
+        ),
+      },
     ],
     [],
   );
@@ -129,6 +149,16 @@ export default function SubAgentsPage() {
 
   async function onFormSubmit(values: SubAgentFormValues) {
     setActionError(null);
+    if (editTarget) {
+      await updateSub({
+        id: editTarget.id,
+        displayName: values.displayName,
+        password: values.password || undefined,
+        isActive: values.isActive,
+      }).unwrap();
+      setEditTarget(null);
+      return;
+    }
     await createSub(values).unwrap();
   }
 
@@ -240,6 +270,19 @@ export default function SubAgentsPage() {
           onSubmit={onFormSubmit}
         />
       ) : null}
+
+      {editTarget ? (
+        <SubAgentFormModal
+          busy={updating}
+          initial={{
+            username: editTarget.username,
+            displayName: editTarget.displayName,
+            isActive: editTarget.isActive,
+          }}
+          onClose={() => setEditTarget(null)}
+          onSubmit={onFormSubmit}
+        />
+      ) : null}
     </div>
   );
 }
@@ -299,6 +342,23 @@ function SearchIcon() {
     >
       <circle cx="11" cy="11" r="6.5" />
       <path d="m16.5 16.5 4 4" />
+    </svg>
+  );
+}
+
+function EditIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden
+    >
+      <path d="M16.5 4.5 19.5 7.5 9 18l-4.2 1.2L6 15 16.5 4.5Z" />
+      <path d="m14.5 6.5 3 3" />
     </svg>
   );
 }

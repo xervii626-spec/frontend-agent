@@ -11,15 +11,22 @@ export type PlayerFormValues = {
 
 type Props = {
   busy?: boolean;
+  /** When set, the form edits this player instead of creating one */
+  initial?: {
+    username: string;
+    nickname: string;
+    country?: string | null;
+  } | null;
   onClose: () => void;
   onSubmit: (values: PlayerFormValues) => Promise<void>;
 };
 
-export function PlayerFormModal({ busy, onClose, onSubmit }: Props) {
-  const [username, setUsername] = useState("");
-  const [nickname, setNickname] = useState("");
+export function PlayerFormModal({ busy, initial, onClose, onSubmit }: Props) {
+  const isEdit = Boolean(initial);
+  const [username, setUsername] = useState(initial?.username ?? "");
+  const [nickname, setNickname] = useState(initial?.nickname ?? "");
   const [password, setPassword] = useState("");
-  const [country, setCountry] = useState("");
+  const [country, setCountry] = useState(initial?.country ?? "");
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
@@ -36,8 +43,12 @@ export function PlayerFormModal({ busy, onClose, onSubmit }: Props) {
       setError("Nickname must be at least 3 characters.");
       return;
     }
-    if (password.length < 6) {
+    if (!isEdit && password.length < 6) {
       setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (isEdit && password.length > 0 && password.length < 6) {
+      setError("New password must be at least 6 characters (or leave blank).");
       return;
     }
 
@@ -74,10 +85,12 @@ export function PlayerFormModal({ busy, onClose, onSubmit }: Props) {
               id="player-form-title"
               className="font-[family-name:var(--font-cinzel)] text-lg tracking-[0.12em] text-[#e8c547]"
             >
-              CREATE PLAYER
+              {isEdit ? "EDIT PLAYER" : "CREATE PLAYER"}
             </h3>
             <p className="mt-1 text-sm text-[#9a9280]">
-              New account with $0.00 wallet
+              {isEdit
+                ? `Update ${initial?.username} account details`
+                : "New account with $0.00 wallet"}
             </p>
           </div>
           <button
@@ -98,8 +111,8 @@ export function PlayerFormModal({ busy, onClose, onSubmit }: Props) {
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0]"
-              disabled={busy}
+              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0] disabled:opacity-60"
+              disabled={busy || isEdit}
               autoComplete="off"
             />
           </label>
@@ -119,13 +132,14 @@ export function PlayerFormModal({ busy, onClose, onSubmit }: Props) {
 
           <label className="block">
             <span className="mb-1 block text-[0.7rem] font-semibold tracking-[0.12em] text-[#d4af37]">
-              PASSWORD
+              {isEdit ? "NEW PASSWORD (OPTIONAL)" : "PASSWORD"}
             </span>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0]"
+              placeholder={isEdit ? "Leave blank to keep current" : undefined}
+              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0] placeholder:text-[#6b6560]"
               disabled={busy}
               autoComplete="new-password"
             />
@@ -167,7 +181,7 @@ export function PlayerFormModal({ busy, onClose, onSubmit }: Props) {
               disabled={busy}
               className="flex-1 rounded-md bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] px-3 py-2.5 text-sm font-extrabold tracking-[0.1em] text-[#1a1205] disabled:opacity-60"
             >
-              {busy ? "SAVING…" : "CREATE"}
+              {busy ? "SAVING…" : isEdit ? "SAVE CHANGES" : "CREATE"}
             </button>
           </div>
         </form>
@@ -183,5 +197,5 @@ function extractError(err: unknown): string {
     if (Array.isArray(message)) return message.join(", ");
     if (typeof message === "string" && message.trim()) return message;
   }
-  return "Could not create player.";
+  return "Could not save player.";
 }

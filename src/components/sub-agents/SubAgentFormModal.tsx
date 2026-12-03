@@ -6,18 +6,27 @@ export type SubAgentFormValues = {
   username: string;
   displayName: string;
   password: string;
+  isActive?: boolean;
 };
 
 type Props = {
   busy?: boolean;
+  /** When set, the form edits this sub-agent instead of creating one */
+  initial?: {
+    username: string;
+    displayName: string;
+    isActive: boolean;
+  } | null;
   onClose: () => void;
   onSubmit: (values: SubAgentFormValues) => Promise<void>;
 };
 
-export function SubAgentFormModal({ busy, onClose, onSubmit }: Props) {
-  const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
+export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
+  const isEdit = Boolean(initial);
+  const [username, setUsername] = useState(initial?.username ?? "");
+  const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
   const [password, setPassword] = useState("");
+  const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
@@ -34,8 +43,12 @@ export function SubAgentFormModal({ busy, onClose, onSubmit }: Props) {
       setError("Display name is required.");
       return;
     }
-    if (password.length < 6) {
+    if (!isEdit && password.length < 6) {
       setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (isEdit && password.length > 0 && password.length < 6) {
+      setError("New password must be at least 6 characters (or leave blank).");
       return;
     }
 
@@ -44,6 +57,7 @@ export function SubAgentFormModal({ busy, onClose, onSubmit }: Props) {
         username: user,
         displayName: name,
         password,
+        isActive: isEdit ? isActive : undefined,
       });
       onClose();
     } catch (err) {
@@ -65,10 +79,12 @@ export function SubAgentFormModal({ busy, onClose, onSubmit }: Props) {
               id="sub-agent-form-title"
               className="font-[family-name:var(--font-cinzel)] text-lg tracking-[0.12em] text-[#e8c547]"
             >
-              CREATE SUB-AGENT
+              {isEdit ? "EDIT SUB-AGENT" : "CREATE SUB-AGENT"}
             </h3>
             <p className="mt-1 text-sm text-[#9a9280]">
-              Leaf agent — players only, no further agents
+              {isEdit
+                ? `Update ${initial?.username} details`
+                : "Leaf agent — players only, no further agents"}
             </p>
           </div>
           <button
@@ -89,8 +105,8 @@ export function SubAgentFormModal({ busy, onClose, onSubmit }: Props) {
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0]"
-              disabled={busy}
+              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0] disabled:opacity-60"
+              disabled={busy || isEdit}
               autoComplete="off"
             />
           </label>
@@ -110,17 +126,33 @@ export function SubAgentFormModal({ busy, onClose, onSubmit }: Props) {
 
           <label className="block">
             <span className="mb-1 block text-[0.7rem] font-semibold tracking-[0.12em] text-[#d4af37]">
-              PASSWORD
+              {isEdit ? "NEW PASSWORD (OPTIONAL)" : "PASSWORD"}
             </span>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0]"
+              placeholder={isEdit ? "Leave blank to keep current" : undefined}
+              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0] placeholder:text-[#6b6560]"
               disabled={busy}
               autoComplete="new-password"
             />
           </label>
+
+          {isEdit ? (
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5">
+              <span className="text-[0.7rem] font-semibold tracking-[0.12em] text-[#d4af37]">
+                ACTIVE (CAN LOGIN)
+              </span>
+              <input
+                type="checkbox"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                disabled={busy}
+                className="size-4 accent-[#d4af37]"
+              />
+            </label>
+          ) : null}
 
           {error ? (
             <p className="rounded-md border border-[#e74c3c]/40 bg-[rgba(120,30,30,0.25)] px-3 py-2 text-sm text-[#ff8f8f]">
@@ -142,7 +174,7 @@ export function SubAgentFormModal({ busy, onClose, onSubmit }: Props) {
               disabled={busy}
               className="flex-1 rounded-md bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] px-3 py-2.5 text-sm font-extrabold tracking-[0.1em] text-[#1a1205] disabled:opacity-60"
             >
-              {busy ? "SAVING…" : "CREATE"}
+              {busy ? "SAVING…" : isEdit ? "SAVE CHANGES" : "CREATE"}
             </button>
           </div>
         </form>
@@ -158,5 +190,5 @@ function extractError(err: unknown): string {
     if (Array.isArray(message)) return message.join(", ");
     if (typeof message === "string" && message.trim()) return message;
   }
-  return "Could not create sub-agent.";
+  return "Could not save sub-agent.";
 }

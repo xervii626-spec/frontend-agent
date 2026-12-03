@@ -96,6 +96,22 @@ export const agentApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ["AgentPlayers", "AgentSummary"],
     }),
+    updatePlayer: build.mutation<
+      AgentPlayer,
+      {
+        id: number;
+        nickname?: string;
+        password?: string;
+        country?: string;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/agent/players/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["AgentPlayers"],
+    }),
     adjustBalance: build.mutation<
       {
         playerId: number;
@@ -141,6 +157,22 @@ export const agentApi = baseApi.injectEndpoints({
       query: (body) => ({
         url: "/agent/sub-agents",
         method: "POST",
+        body,
+      }),
+      invalidatesTags: ["AgentSubs"],
+    }),
+    updateSubAgent: build.mutation<
+      unknown,
+      {
+        id: number;
+        displayName?: string;
+        password?: string;
+        isActive?: boolean;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/agent/sub-agents/${id}`,
+        method: "PATCH",
         body,
       }),
       invalidatesTags: ["AgentSubs"],
@@ -347,9 +379,11 @@ export const {
   useGetActivityQuery,
   useGetPlayersQuery,
   useCreatePlayerMutation,
+  useUpdatePlayerMutation,
   useAdjustBalanceMutation,
   useGetSubAgentsQuery,
   useCreateSubAgentMutation,
+  useUpdateSubAgentMutation,
   useGetAgentBigWinsQuery,
   useGetAgentLeaderboardQuery,
   useGetPaymentRateQuery,

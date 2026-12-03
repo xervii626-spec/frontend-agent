@@ -21,6 +21,7 @@ import {
   useCreatePlayerMutation,
   useGetPlayersQuery,
   useGetPaymentRateQuery,
+  useUpdatePlayerMutation,
 } from "@/store/api/agentApi";
 import { useAppSelector } from "@/store/hooks";
 
@@ -35,6 +36,7 @@ export default function AgentPlayersPage() {
   const [limit, setLimit] = useState(20);
   const [adjustTarget, setAdjustTarget] = useState<PlayerRow | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<PlayerRow | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -65,6 +67,7 @@ export default function AgentPlayersPage() {
   const mmkPerUsd = Number(rateData?.mmkPerUsd || 4500);
 
   const [createPlayer, { isLoading: creating }] = useCreatePlayerMutation();
+  const [updatePlayer, { isLoading: updating }] = useUpdatePlayerMutation();
   const [adjustBalance, { isLoading: adjusting }] = useAdjustBalanceMutation();
 
   const players = useMemo(
@@ -75,6 +78,10 @@ export default function AgentPlayersPage() {
 
   const onAdjust = useCallback((player: PlayerRow) => {
     setAdjustTarget(player);
+  }, []);
+
+  const onEdit = useCallback((player: PlayerRow) => {
+    setEditTarget(player);
   }, []);
 
   async function onAdjustSubmit(input: {
@@ -99,6 +106,16 @@ export default function AgentPlayersPage() {
 
   async function onFormSubmit(values: PlayerFormValues) {
     setActionError(null);
+    if (editTarget) {
+      await updatePlayer({
+        id: editTarget.id,
+        nickname: values.nickname,
+        password: values.password || undefined,
+        country: values.country || undefined,
+      }).unwrap();
+      setEditTarget(null);
+      return;
+    }
     await createPlayer({
       username: values.username,
       nickname: values.nickname,
@@ -169,6 +186,7 @@ export default function AgentPlayersPage() {
             setPage(1);
           }}
           onAdjust={onAdjust}
+          onEdit={onEdit}
         />
       )}
 
@@ -186,6 +204,19 @@ export default function AgentPlayersPage() {
         <PlayerFormModal
           busy={creating}
           onClose={() => setFormOpen(false)}
+          onSubmit={onFormSubmit}
+        />
+      ) : null}
+
+      {editTarget ? (
+        <PlayerFormModal
+          busy={updating}
+          initial={{
+            username: editTarget.username,
+            nickname: editTarget.nick,
+            country: editTarget.country,
+          }}
+          onClose={() => setEditTarget(null)}
           onSubmit={onFormSubmit}
         />
       ) : null}
