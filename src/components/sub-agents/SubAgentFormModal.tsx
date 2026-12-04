@@ -152,7 +152,7 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
           {!isEdit ? (
             <label className="block">
               <span className="mb-1 block text-[0.7rem] font-semibold tracking-[0.12em] text-[#d4af37]">
-                INITIAL BALANCE (MMK)
+                INITIAL BALANCE (MMK) *
               </span>
               <input
                 value={initialBalanceMmk}
@@ -160,12 +160,14 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
                   setInitialBalanceMmk(e.target.value.replace(/[^\d.]/g, ""))
                 }
                 placeholder="e.g. 500000"
-                className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0] placeholder:text-[#6b6560]"
+                className="w-full rounded-md border border-[#d4af37]/45 bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0] placeholder:text-[#6b6560]"
                 disabled={busy}
                 inputMode="decimal"
+                required
               />
               <p className="mt-1 text-[0.7rem] text-[#8a8070]">
-                Float credit for player deposits. Use Adjust later to change.
+                Required float credit for player deposits. Use Adjust later to
+                change. Use 0 if none yet.
               </p>
             </label>
           ) : (
