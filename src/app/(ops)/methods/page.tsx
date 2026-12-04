@@ -28,6 +28,7 @@ export default function PaymentMethodsPage() {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [formOpen, setFormOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<AgentPaymentMethod | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
 
@@ -35,7 +36,8 @@ export default function PaymentMethodsPage() {
     useGetPaymentMethodsQuery({ type: tab });
   const [createMethod, { isLoading: creating }] =
     useCreatePaymentMethodMutation();
-  const [updateMethod] = useUpdatePaymentMethodMutation();
+  const [updateMethod, { isLoading: updating }] =
+    useUpdatePaymentMethodMutation();
   const [removeMethod] = useDeletePaymentMethodMutation();
 
   const filtered = useMemo(() => {
@@ -59,7 +61,30 @@ export default function PaymentMethodsPage() {
 
   async function onFormSubmit(values: MethodFormValues) {
     setActionError(null);
-    await createMethod(values).unwrap();
+    if (editTarget) {
+      await updateMethod({
+        id: editTarget.id,
+        body: {
+          name: values.name,
+          phone:
+            values.type === "deposit" ? values.phone ?? null : null,
+          accountName:
+            values.type === "deposit" ? values.accountName ?? null : null,
+          ...(values.logoUrl !== undefined
+            ? { logoUrl: values.logoUrl }
+            : {}),
+        },
+      }).unwrap();
+      setEditTarget(null);
+      return;
+    }
+    await createMethod({
+      type: values.type,
+      name: values.name,
+      phone: values.phone,
+      accountName: values.accountName,
+      logoUrl: values.logoUrl ?? undefined,
+    }).unwrap();
     if (values.type !== tab) setTab(values.type);
   }
 
@@ -145,7 +170,15 @@ export default function PaymentMethodsPage() {
         header: "ACTIONS",
         align: "center",
         render: (row) => (
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              disabled={busyId === row.id}
+              onClick={() => setEditTarget(row)}
+              className="rounded border border-[#d4af37]/45 px-2 py-1 text-[0.65rem] font-bold text-[#e8c547] disabled:opacity-50"
+            >
+              EDIT
+            </button>
             <button
               type="button"
               disabled={busyId === row.id}
@@ -296,10 +329,26 @@ export default function PaymentMethodsPage() {
 
       {formOpen ? (
         <MethodFormModal
-          key={tab}
+          key={`create-${tab}`}
           defaultType={tab}
           busy={creating}
           onClose={() => setFormOpen(false)}
+          onSubmit={onFormSubmit}
+        />
+      ) : null}
+
+      {editTarget ? (
+        <MethodFormModal
+          key={`edit-${editTarget.id}`}
+          busy={updating}
+          initial={{
+            type: editTarget.type === "withdraw" ? "withdraw" : "deposit",
+            name: editTarget.name,
+            phone: editTarget.phone,
+            accountName: editTarget.accountName,
+            logoUrl: editTarget.logoUrl,
+          }}
+          onClose={() => setEditTarget(null)}
           onSubmit={onFormSubmit}
         />
       ) : null}

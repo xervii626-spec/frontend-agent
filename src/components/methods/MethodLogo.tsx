@@ -1,3 +1,5 @@
+import { resolveMediaUrl } from "@/lib/media-url";
+
 /**
  * Payment method logo: the agent-uploaded image when present,
  * otherwise a gold badge with the method name's starting letters.
@@ -11,11 +13,12 @@ export function MethodLogo({
   name?: string | null;
   size?: number;
 }) {
-  if (logoUrl) {
+  const src = resolveMediaUrl(logoUrl);
+  if (src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={logoUrl}
+        src={src}
         alt={name ?? "method logo"}
         style={{ width: size, height: size }}
         className="shrink-0 select-none rounded-[10px] border border-[#3a3220] bg-white object-contain shadow-sm"
