@@ -10,8 +10,10 @@ import {
   SubAgentFormModal,
   type SubAgentFormValues,
 } from "@/components/sub-agents/SubAgentFormModal";
+import { AdjustSubBalanceModal } from "@/components/sub-agents/AdjustSubBalanceModal";
 import { useAppSelector } from "@/store/hooks";
 import {
+  useAdjustSubAgentBalanceMutation,
   useCreateSubAgentMutation,
   useGetSubAgentsQuery,
   useUpdateSubAgentMutation,
@@ -28,6 +30,7 @@ type SubAgentRow = {
   isActive: boolean;
   playerCount: number;
   createdAt?: string;
+  balanceMmk: string;
 };
 
 export default function SubAgentsPage() {
@@ -38,11 +41,14 @@ export default function SubAgentsPage() {
     });
   const [createSub, { isLoading: creating }] = useCreateSubAgentMutation();
   const [updateSub, { isLoading: updating }] = useUpdateSubAgentMutation();
+  const [adjustSub, { isLoading: adjusting }] =
+    useAdjustSubAgentBalanceMutation();
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<SubAgentRow | null>(null);
+  const [adjustTarget, setAdjustTarget] = useState<SubAgentRow | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -77,6 +83,18 @@ export default function SubAgentsPage() {
         header: "NAME",
         render: (row) => (
           <span className="text-sm text-[#e8e0d0]">{row.displayName}</span>
+        ),
+      },
+      {
+        key: "balanceMmk",
+        header: "BALANCE",
+        render: (row) => (
+          <span className="text-sm font-semibold tabular-nums text-[#e8c547]">
+            {formatMmk(row.balanceMmk)}{" "}
+            <span className="text-[0.65rem] font-medium text-[#9a9280]">
+              MMK
+            </span>
+          </span>
         ),
       },
       {
@@ -123,16 +141,27 @@ export default function SubAgentsPage() {
         header: "ACTIONS",
         align: "center",
         render: (row) => (
-          <button
-            type="button"
-            aria-label="Edit sub-agent"
-            title="Edit sub-agent"
-            onClick={() => setEditTarget(row)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#d4af37]/45 px-2.5 text-[0.72rem] font-bold text-[#e8c547] transition hover:border-[#d4af37]/70 hover:bg-[rgba(120,90,20,0.25)]"
-          >
-            <EditIcon />
-            Edit
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <button
+              type="button"
+              aria-label="Adjust balance"
+              title="Adjust balance"
+              onClick={() => setAdjustTarget(row)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#d4af37]/45 px-2.5 text-[0.72rem] font-bold text-[#e8c547] transition hover:border-[#d4af37]/70 hover:bg-[rgba(120,90,20,0.25)]"
+            >
+              Adjust
+            </button>
+            <button
+              type="button"
+              aria-label="Edit sub-agent"
+              title="Edit sub-agent"
+              onClick={() => setEditTarget(row)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#d4af37]/45 px-2.5 text-[0.72rem] font-bold text-[#e8c547] transition hover:border-[#d4af37]/70 hover:bg-[rgba(120,90,20,0.25)]"
+            >
+              <EditIcon />
+              Edit
+            </button>
+          </div>
         ),
       },
     ],
@@ -159,7 +188,27 @@ export default function SubAgentsPage() {
       setEditTarget(null);
       return;
     }
-    await createSub(values).unwrap();
+    await createSub({
+      username: values.username,
+      displayName: values.displayName,
+      password: values.password,
+      initialBalanceMmk: values.initialBalanceMmk || "0",
+    }).unwrap();
+  }
+
+  async function onAdjustSubmit(input: {
+    direction: "credit" | "debit";
+    amountMmk: string;
+    note?: string;
+  }) {
+    if (!adjustTarget) return;
+    setActionError(null);
+    await adjustSub({
+      id: adjustTarget.id,
+      direction: input.direction,
+      amountMmk: input.amountMmk,
+      note: input.note,
+    }).unwrap();
   }
 
   return (
@@ -170,7 +219,7 @@ export default function SubAgentsPage() {
         </h2>
         <div className="mt-2 h-px max-w-[140px] bg-gradient-to-r from-[#d4af37] via-[#d4af37]/70 to-transparent" />
         <p className="mt-2 text-sm text-[#9a9280]">
-          Create leaf agents (players only — no further agents)
+          Create leaf agents with MMK float · player deposits spend it
           {typeof data?.items?.length === "number"
             ? ` · ${data.items.length} total`
             : ""}
@@ -283,8 +332,30 @@ export default function SubAgentsPage() {
           onSubmit={onFormSubmit}
         />
       ) : null}
+
+      {adjustTarget ? (
+        <AdjustSubBalanceModal
+          busy={adjusting}
+          sub={{
+            id: adjustTarget.id,
+            username: adjustTarget.username,
+            balanceMmk: adjustTarget.balanceMmk,
+          }}
+          onClose={() => setAdjustTarget(null)}
+          onSubmit={onAdjustSubmit}
+        />
+      ) : null}
     </div>
   );
+}
+
+function formatMmk(value: string) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return value;
+  return n.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
 }
 
 function formatCreated(iso?: string) {

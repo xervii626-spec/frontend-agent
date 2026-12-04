@@ -143,6 +143,7 @@ export const agentApi = baseApi.injectEndpoints({
           isActive: boolean;
           playerCount: number;
           createdAt?: string;
+          balanceMmk: string;
         }>;
       },
       void
@@ -152,7 +153,12 @@ export const agentApi = baseApi.injectEndpoints({
     }),
     createSubAgent: build.mutation<
       unknown,
-      { username: string; displayName: string; password: string }
+      {
+        username: string;
+        displayName: string;
+        password: string;
+        initialBalanceMmk: string;
+      }
     >({
       query: (body) => ({
         url: "/agent/sub-agents",
@@ -176,6 +182,90 @@ export const agentApi = baseApi.injectEndpoints({
         body,
       }),
       invalidatesTags: ["AgentSubs"],
+    }),
+    adjustSubAgentBalance: build.mutation<
+      { id: number; balanceMmk: string },
+      {
+        id: number;
+        direction: "credit" | "debit";
+        amountMmk: string;
+        note?: string;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/agent/sub-agents/${id}/adjust-balance`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["AgentSubs", "AgentBalanceRequests"],
+    }),
+    getBalanceRequests: build.query<
+      {
+        page: number;
+        limit: number;
+        total: number;
+        items: Array<{
+          id: number;
+          subAgentId: number;
+          masterId: number;
+          amountMmk: string;
+          status: string;
+          note: string | null;
+          reviewerNote: string | null;
+          reviewedAt: string | null;
+          createdAt: string;
+          subAgent: {
+            id: number;
+            username: string | null;
+            displayName: string | null;
+            balanceMmk: string | null;
+          } | null;
+        }>;
+      },
+      { status?: string; page?: number; limit?: number } | void
+    >({
+      query: (params) => ({
+        url: "/agent/balance-requests",
+        params: {
+          status: params?.status,
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 20,
+        },
+      }),
+      providesTags: ["AgentBalanceRequests"],
+    }),
+    createBalanceRequest: build.mutation<
+      unknown,
+      { amountMmk: string; note?: string }
+    >({
+      query: (body) => ({
+        url: "/agent/balance-requests",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["AgentBalanceRequests", "AgentMe"],
+    }),
+    approveBalanceRequest: build.mutation<
+      unknown,
+      { id: number; note?: string }
+    >({
+      query: ({ id, note }) => ({
+        url: `/agent/balance-requests/${id}/approve`,
+        method: "POST",
+        body: { note },
+      }),
+      invalidatesTags: ["AgentBalanceRequests", "AgentSubs", "AgentMe"],
+    }),
+    rejectBalanceRequest: build.mutation<
+      unknown,
+      { id: number; note?: string }
+    >({
+      query: ({ id, note }) => ({
+        url: `/agent/balance-requests/${id}/reject`,
+        method: "POST",
+        body: { note },
+      }),
+      invalidatesTags: ["AgentBalanceRequests"],
     }),
     getAgentBigWins: build.query<
       {
@@ -322,7 +412,13 @@ export const agentApi = baseApi.injectEndpoints({
         body: { note },
       }),
       // SSE also refreshes lists; keep mutation tags narrow to avoid storms.
-      invalidatesTags: ["AgentPlayerPayments", "AgentPlayers", "AgentSummary"],
+      invalidatesTags: [
+        "AgentPlayerPayments",
+        "AgentPlayers",
+        "AgentSummary",
+        "AgentSubs",
+        "AgentMe",
+      ],
     }),
     rejectPlayerPayment: build.mutation<
       PlayerPaymentRequest,
@@ -384,6 +480,11 @@ export const {
   useGetSubAgentsQuery,
   useCreateSubAgentMutation,
   useUpdateSubAgentMutation,
+  useAdjustSubAgentBalanceMutation,
+  useGetBalanceRequestsQuery,
+  useCreateBalanceRequestMutation,
+  useApproveBalanceRequestMutation,
+  useRejectBalanceRequestMutation,
   useGetAgentBigWinsQuery,
   useGetAgentLeaderboardQuery,
   useGetPaymentRateQuery,

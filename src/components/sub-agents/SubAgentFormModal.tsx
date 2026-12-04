@@ -7,6 +7,8 @@ export type SubAgentFormValues = {
   displayName: string;
   password: string;
   isActive?: boolean;
+  /** Create only — starting float credit in MMK */
+  initialBalanceMmk?: string;
 };
 
 type Props = {
@@ -26,6 +28,7 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
   const [username, setUsername] = useState(initial?.username ?? "");
   const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
   const [password, setPassword] = useState("");
+  const [initialBalanceMmk, setInitialBalanceMmk] = useState("0");
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +54,12 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
       setError("New password must be at least 6 characters (or leave blank).");
       return;
     }
+    if (!isEdit) {
+      if (!/^\d+(\.\d{1,2})?$/.test(initialBalanceMmk.trim())) {
+        setError("Initial balance must be a valid MMK amount (e.g. 500000).");
+        return;
+      }
+    }
 
     try {
       await onSubmit({
@@ -58,6 +67,7 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
         displayName: name,
         password,
         isActive: isEdit ? isActive : undefined,
+        initialBalanceMmk: isEdit ? undefined : initialBalanceMmk.trim(),
       });
       onClose();
     } catch (err) {
@@ -139,7 +149,26 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
             />
           </label>
 
-          {isEdit ? (
+          {!isEdit ? (
+            <label className="block">
+              <span className="mb-1 block text-[0.7rem] font-semibold tracking-[0.12em] text-[#d4af37]">
+                INITIAL BALANCE (MMK)
+              </span>
+              <input
+                value={initialBalanceMmk}
+                onChange={(e) =>
+                  setInitialBalanceMmk(e.target.value.replace(/[^\d.]/g, ""))
+                }
+                placeholder="e.g. 500000"
+                className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0] placeholder:text-[#6b6560]"
+                disabled={busy}
+                inputMode="decimal"
+              />
+              <p className="mt-1 text-[0.7rem] text-[#8a8070]">
+                Float credit for player deposits. Use Adjust later to change.
+              </p>
+            </label>
+          ) : (
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5">
               <span className="text-[0.7rem] font-semibold tracking-[0.12em] text-[#d4af37]">
                 ACTIVE (CAN LOGIN)
@@ -152,7 +181,7 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
                 className="size-4 accent-[#d4af37]"
               />
             </label>
-          ) : null}
+          )}
 
           {error ? (
             <p className="rounded-md border border-[#e74c3c]/40 bg-[rgba(120,30,30,0.25)] px-3 py-2 text-sm text-[#ff8f8f]">

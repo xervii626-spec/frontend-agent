@@ -9,6 +9,8 @@ export type StoredAgent = {
   displayName: string;
   role: "master_agent" | "sub_agent" | string;
   parentId: number | null;
+  /** Sub-agent float credit (MMK). Null for masters. */
+  balanceMmk?: string | null;
 };
 
 function store(remember: boolean): Storage {

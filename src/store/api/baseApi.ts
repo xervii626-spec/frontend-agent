@@ -127,6 +127,7 @@ export const baseApi = createApi({
     "AgentRate",
     "AgentPaymentMethods",
     "AgentPlayerPayments",
+    "AgentBalanceRequests",
   ],
   endpoints: () => ({}),
 });
