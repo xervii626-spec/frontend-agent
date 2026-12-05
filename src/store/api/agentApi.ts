@@ -165,7 +165,7 @@ export const agentApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["AgentSubs"],
+      invalidatesTags: ["AgentSubs", "AgentMe"],
     }),
     updateSubAgent: build.mutation<
       unknown,
@@ -184,7 +184,7 @@ export const agentApi = baseApi.injectEndpoints({
       invalidatesTags: ["AgentSubs"],
     }),
     adjustSubAgentBalance: build.mutation<
-      { id: number; balanceMmk: string },
+      { id: number; balanceMmk: string; masterBalanceMmk?: string },
       {
         id: number;
         direction: "credit" | "debit";
@@ -197,7 +197,7 @@ export const agentApi = baseApi.injectEndpoints({
         method: "POST",
         body,
       }),
-      invalidatesTags: ["AgentSubs", "AgentBalanceRequests"],
+      invalidatesTags: ["AgentSubs", "AgentBalanceRequests", "AgentMe"],
     }),
     getBalanceRequests: build.query<
       {
@@ -266,6 +266,51 @@ export const agentApi = baseApi.injectEndpoints({
         body: { note },
       }),
       invalidatesTags: ["AgentBalanceRequests"],
+    }),
+    getMasterBalanceRequests: build.query<
+      {
+        page: number;
+        limit: number;
+        total: number;
+        items: Array<{
+          id: number;
+          masterId: number;
+          amountMmk: string;
+          status: string;
+          note: string | null;
+          reviewerNote: string | null;
+          reviewedAt: string | null;
+          createdAt: string;
+          master: {
+            id: number;
+            username: string | null;
+            displayName: string | null;
+            balanceMmk: string | null;
+          } | null;
+        }>;
+      },
+      { status?: string; page?: number; limit?: number } | void
+    >({
+      query: (params) => ({
+        url: "/agent/master-balance-requests",
+        params: {
+          status: params?.status,
+          page: params?.page ?? 1,
+          limit: params?.limit ?? 20,
+        },
+      }),
+      providesTags: ["AgentBalanceRequests"],
+    }),
+    createMasterBalanceRequest: build.mutation<
+      unknown,
+      { amountMmk: string; note?: string }
+    >({
+      query: (body) => ({
+        url: "/agent/master-balance-requests",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["AgentBalanceRequests", "AgentMe"],
     }),
     getAgentBigWins: build.query<
       {
@@ -485,6 +530,8 @@ export const {
   useCreateBalanceRequestMutation,
   useApproveBalanceRequestMutation,
   useRejectBalanceRequestMutation,
+  useGetMasterBalanceRequestsQuery,
+  useCreateMasterBalanceRequestMutation,
   useGetAgentBigWinsQuery,
   useGetAgentLeaderboardQuery,
   useGetPaymentRateQuery,

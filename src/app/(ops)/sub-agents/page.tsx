@@ -18,6 +18,7 @@ import {
   useGetSubAgentsQuery,
   useUpdateSubAgentMutation,
 } from "@/store/api/agentApi";
+import { useAgentMeQuery } from "@/store/api/authApi";
 import { extractApiError } from "@/lib/extractApiError";
 
 type StatusFilter = "all" | "Active" | "Blocked";
@@ -34,7 +35,12 @@ type SubAgentRow = {
 };
 
 export default function SubAgentsPage() {
-  const role = useAppSelector((s) => s.auth.agent?.role);
+  const agent = useAppSelector((s) => s.auth.agent);
+  const role = agent?.role;
+  const { data: me } = useAgentMeQuery(undefined, {
+    skip: role !== "master_agent",
+  });
+  const availableBalanceMmk = me?.balanceMmk ?? agent?.balanceMmk ?? "0";
   const { data, isLoading, isFetching, isError, error, refetch } =
     useGetSubAgentsQuery(undefined, {
       skip: role !== "master_agent",
@@ -315,6 +321,7 @@ export default function SubAgentsPage() {
       {formOpen ? (
         <SubAgentFormModal
           busy={creating}
+          availableBalanceMmk={availableBalanceMmk}
           onClose={() => setFormOpen(false)}
           onSubmit={onFormSubmit}
         />
@@ -323,6 +330,7 @@ export default function SubAgentsPage() {
       {editTarget ? (
         <SubAgentFormModal
           busy={updating}
+          availableBalanceMmk={availableBalanceMmk}
           initial={{
             username: editTarget.username,
             displayName: editTarget.displayName,
@@ -336,6 +344,7 @@ export default function SubAgentsPage() {
       {adjustTarget ? (
         <AdjustSubBalanceModal
           busy={adjusting}
+          availableBalanceMmk={availableBalanceMmk}
           sub={{
             id: adjustTarget.id,
             username: adjustTarget.username,

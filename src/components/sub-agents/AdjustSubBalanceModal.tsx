@@ -8,6 +8,8 @@ type Props = {
     username: string;
     balanceMmk: string;
   };
+  /** Master's available float — credits transfer from this */
+  availableBalanceMmk?: string | null;
   busy?: boolean;
   onClose: () => void;
   onSubmit: (input: {
@@ -20,6 +22,7 @@ type Props = {
 /** Signed MMK adjust for a sub-agent float balance. */
 export function AdjustSubBalanceModal({
   sub,
+  availableBalanceMmk,
   busy,
   onClose,
   onSubmit,
@@ -29,11 +32,17 @@ export function AdjustSubBalanceModal({
   const [error, setError] = useState<string | null>(null);
 
   const current = Number(sub.balanceMmk);
+  const masterHave = Number(availableBalanceMmk ?? NaN);
   const parsed = /^-?\d+(\.\d{1,2})?$/.test(amountMmk)
     ? Number(amountMmk)
     : NaN;
   const isValid = Number.isFinite(parsed) && parsed !== 0;
   const exceeds = isValid && parsed < 0 && Math.abs(parsed) > current + 1e-9;
+  const exceedsMaster =
+    isValid &&
+    parsed > 0 &&
+    Number.isFinite(masterHave) &&
+    parsed > masterHave + 1e-9;
   const next = isValid ? current + parsed : null;
   const fmt = (n: number) =>
     n.toLocaleString("en-US", {
@@ -50,6 +59,12 @@ export function AdjustSubBalanceModal({
     }
     if (exceeds) {
       setError("Remove amount is more than the current balance.");
+      return;
+    }
+    if (exceedsMaster) {
+      setError(
+        `Not enough master float (have ${fmt(masterHave)} MMK). Request more from admin first.`,
+      );
       return;
     }
     try {
@@ -82,6 +97,9 @@ export function AdjustSubBalanceModal({
             </h3>
             <p className="mt-1 text-sm text-[#9a9280]">
               {sub.username} · Current: {fmt(current)} MMK
+              {Number.isFinite(masterHave)
+                ? ` · Your float: ${fmt(masterHave)} MMK`
+                : ""}
             </p>
           </div>
           <button
@@ -114,7 +132,7 @@ export function AdjustSubBalanceModal({
               inputMode="decimal"
             />
             <p className="mt-1 text-[0.7rem] text-[#8a8070]">
-              Positive adds float · negative removes float
+              Positive transfers from your float · negative returns to your float
             </p>
           </label>
 
@@ -122,13 +140,16 @@ export function AdjustSubBalanceModal({
             <p
               className={`rounded-md border px-3 py-2 text-sm ${
                 parsed > 0
-                  ? "border-[#2ecc71]/35 bg-[rgba(22,90,50,0.25)] text-[#7dffa3]"
+                  ? exceedsMaster
+                    ? "border-[#e74c3c]/35 bg-[rgba(120,30,30,0.25)] text-[#ff8f8f]"
+                    : "border-[#2ecc71]/35 bg-[rgba(22,90,50,0.25)] text-[#7dffa3]"
                   : "border-[#e74c3c]/35 bg-[rgba(120,30,30,0.25)] text-[#ff8f8f]"
               }`}
             >
               {parsed > 0 ? "+" : "−"}
               {fmt(Math.abs(parsed))} MMK → New balance ≈ {fmt(next)} MMK
-              {exceeds ? " (exceeds balance)" : ""}
+              {exceeds ? " (exceeds sub balance)" : ""}
+              {exceedsMaster ? " (exceeds your float)" : ""}
             </p>
           ) : null}
 
@@ -161,7 +182,7 @@ export function AdjustSubBalanceModal({
             </button>
             <button
               type="submit"
-              disabled={busy || !isValid || exceeds}
+              disabled={busy || !isValid || exceeds || exceedsMaster}
               className="flex-1 rounded-md bg-[linear-gradient(180deg,#e0c56a_0%,#d4af37_55%,#b8922a_100%)] px-3 py-2.5 text-sm font-extrabold tracking-[0.1em] text-[#1a1205] disabled:opacity-60"
             >
               {busy ? "SAVING…" : "ADJUST BALANCE"}

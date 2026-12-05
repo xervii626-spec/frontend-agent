@@ -82,6 +82,8 @@ export function useAgentRealtime() {
                 "AgentPlayerPayments",
                 "AgentPlayers",
                 "AgentSummary",
+                "AgentMe",
+                "AgentSubs",
               ]),
             );
             return;

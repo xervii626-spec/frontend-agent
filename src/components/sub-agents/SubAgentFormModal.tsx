@@ -13,6 +13,8 @@ export type SubAgentFormValues = {
 
 type Props = {
   busy?: boolean;
+  /** Master's available float — create deducts from this */
+  availableBalanceMmk?: string | null;
   /** When set, the form edits this sub-agent instead of creating one */
   initial?: {
     username: string;
@@ -23,7 +25,13 @@ type Props = {
   onSubmit: (values: SubAgentFormValues) => Promise<void>;
 };
 
-export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
+export function SubAgentFormModal({
+  busy,
+  availableBalanceMmk,
+  initial,
+  onClose,
+  onSubmit,
+}: Props) {
   const isEdit = Boolean(initial);
   const [username, setUsername] = useState(initial?.username ?? "");
   const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
@@ -57,6 +65,18 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
     if (!isEdit) {
       if (!/^\d+(\.\d{1,2})?$/.test(initialBalanceMmk.trim())) {
         setError("Initial balance must be a valid MMK amount (e.g. 500000).");
+        return;
+      }
+      const want = Number(initialBalanceMmk);
+      const have = Number(availableBalanceMmk ?? NaN);
+      if (
+        Number.isFinite(have) &&
+        Number.isFinite(want) &&
+        want > have + 1e-9
+      ) {
+        setError(
+          `Not enough float (have ${have.toLocaleString("en-US")} MMK). Request more from admin first.`,
+        );
         return;
       }
     }
@@ -166,8 +186,11 @@ export function SubAgentFormModal({ busy, initial, onClose, onSubmit }: Props) {
                 required
               />
               <p className="mt-1 text-[0.7rem] text-[#8a8070]">
-                Required float credit for player deposits. Use Adjust later to
-                change. Use 0 if none yet.
+                Taken from your float
+                {availableBalanceMmk != null
+                  ? ` (available ${Number(availableBalanceMmk).toLocaleString("en-US", { maximumFractionDigits: 2 })} MMK)`
+                  : ""}
+                . Use 0 if none yet.
               </p>
             </label>
           ) : (
