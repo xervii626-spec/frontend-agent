@@ -324,7 +324,11 @@ export const agentApi = baseApi.injectEndpoints({
           nickname: string;
           amountUsd: string;
           amountMmk: string;
+          rateUsed?: string;
           gameId: number | null;
+          gameName?: string | null;
+          gameLabel?: string | null;
+          agentId?: number | null;
           createdAt: string;
         }>;
       },

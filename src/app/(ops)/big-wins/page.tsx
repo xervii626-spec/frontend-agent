@@ -2,6 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { DataTable, type DataColumn } from "@/components/table/DataTable";
+import {
+  BigWinDetailModal,
+  type BigWinDetail,
+} from "@/components/big-wins/BigWinDetailModal";
 import { useServerInfiniteList } from "@/hooks/useServerInfiniteList";
 import { extractApiError } from "@/lib/extractApiError";
 import { useGetAgentBigWinsQuery } from "@/store/api/agentApi";
@@ -13,7 +17,11 @@ type AgentBigWinRow = {
   nickname: string;
   amountUsd: string;
   amountMmk: string;
+  rateUsed?: string;
   gameId: number | null;
+  gameName?: string | null;
+  gameLabel?: string | null;
+  agentId?: number | null;
   createdAt: string;
 };
 
@@ -26,11 +34,15 @@ function fmt(value: string, digits = 2) {
 export default function AgentBigWinsPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
+  const [detail, setDetail] = useState<BigWinDetail | null>(null);
   const filterKey = String(limit);
   const { data, isLoading, isFetching, isError, error, refetch } =
     useGetAgentBigWinsQuery({ page, limit });
 
-  const pageItems = useMemo(() => (data?.items ?? []) as AgentBigWinRow[], [data]);
+  const pageItems = useMemo(
+    () => (data?.items ?? []) as AgentBigWinRow[],
+    [data],
+  );
   const { rows, total, hasMore, loadMore } = useServerInfiniteList({
     pageItems,
     total: data?.total,
@@ -65,7 +77,9 @@ export default function AgentBigWinsPage() {
       header: "GAME",
       render: (r) => (
         <span className="text-sm text-[#c5bba3]">
-          {r.gameId != null ? `Game #${r.gameId}` : "—"}
+          {r.gameName ||
+            r.gameLabel ||
+            (r.gameId != null ? `Game #${r.gameId}` : "—")}
         </span>
       ),
     },
@@ -87,6 +101,20 @@ export default function AgentBigWinsPage() {
         </span>
       ),
     },
+    {
+      key: "actions",
+      header: "DETAIL",
+      align: "center",
+      render: (r) => (
+        <button
+          type="button"
+          onClick={() => setDetail(r)}
+          className="inline-flex h-8 items-center rounded-md border border-[#d4af37]/45 px-2.5 text-[0.72rem] font-bold text-[#e8c547] transition hover:border-[#d4af37]/70 hover:bg-[rgba(120,90,20,0.25)]"
+        >
+          View
+        </button>
+      ),
+    },
   ];
 
   return (
@@ -97,7 +125,7 @@ export default function AgentBigWinsPage() {
             BIG WINS
           </h2>
           <p className="mt-1 text-sm text-[#9a9280]">
-            Big-win feed for your tree
+            History for your related players · who, game, amount
             {typeof data?.total === "number" ? ` · ${data.total} total` : ""}
             {isFetching ? " · refreshing…" : ""}
           </p>
@@ -136,7 +164,7 @@ export default function AgentBigWinsPage() {
           loadingMore={isFetching && page > 1}
           loadingText="Loading big wins…"
           emptyText="No big-win events yet."
-          minWidthClass="min-w-[760px]"
+          minWidthClass="min-w-[820px]"
           page={page}
           limit={limit}
           total={total}
@@ -150,6 +178,10 @@ export default function AgentBigWinsPage() {
           onLoadMore={loadMore}
         />
       )}
+
+      {detail ? (
+        <BigWinDetailModal win={detail} onClose={() => setDetail(null)} />
+      ) : null}
     </div>
   );
 }

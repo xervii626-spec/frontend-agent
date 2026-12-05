@@ -96,6 +96,7 @@ export function useAgentRealtime() {
           }
           if (payload.type === "big_win" && payload.payload) {
             const p = payload.payload;
+            dispatch(baseApi.util.invalidateTags(["AgentBigWins"]));
             setBigWinToasts((prev) => {
               if (prev.some((t) => t.id === p.id)) return prev;
               return [
