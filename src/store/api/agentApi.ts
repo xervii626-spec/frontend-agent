@@ -346,8 +346,10 @@ export const agentApi = baseApi.injectEndpoints({
     getAgentLeaderboard: build.query<
       {
         metric: "win" | "bet" | "net" | "biggest";
-        period: "day" | "week" | "all";
+        period: "day" | "week" | "all" | "custom";
         periodKey: string;
+        startDate?: string | null;
+        endDate?: string | null;
         mmkPerUsd: string;
         items: Array<{
           rank: number;
@@ -361,12 +363,27 @@ export const agentApi = baseApi.injectEndpoints({
       {
         metric?: "win" | "bet" | "net" | "biggest";
         period?: "day" | "week" | "all";
+        startDate?: string;
+        endDate?: string;
         limit?: number;
       }
     >({
-      query: ({ metric = "win", period = "day", limit = 50 }) => ({
+      query: ({
+        metric = "win",
+        period = "day",
+        startDate,
+        endDate,
+        limit = 50,
+      }) => ({
         url: "/agent/leaderboard",
-        params: { metric, period, limit },
+        params: startDate
+          ? {
+              metric,
+              startDate,
+              ...(endDate ? { endDate } : {}),
+              limit,
+            }
+          : { metric, period, limit },
       }),
       providesTags: ["AgentLeaderboard"],
     }),
