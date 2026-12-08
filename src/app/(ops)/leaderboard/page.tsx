@@ -166,22 +166,28 @@ export default function AgentLeaderboardPage() {
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#2a2418] bg-[#0c140f]/60 px-3 py-3">
         <label className="flex flex-col gap-1 text-[0.65rem] font-semibold tracking-[0.12em] text-[#9a9280]">
           START
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="rounded-lg border border-[#2a2418] bg-[#0a100c] px-2.5 py-2 text-sm text-[#f5efe0] outline-none focus:border-[#d4af37]/50"
-          />
+          <span className="relative inline-flex items-center">
+            <CalendarIcon className="pointer-events-none absolute left-2.5 size-[15px] text-[#d4af37]" />
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="min-w-[11.5rem] rounded-lg border border-[#2a2418] bg-[#0a100c] py-2 pl-9 pr-2.5 text-sm text-[#f5efe0] outline-none focus:border-[#d4af37]/50 [color-scheme:dark]"
+            />
+          </span>
         </label>
         <label className="flex flex-col gap-1 text-[0.65rem] font-semibold tracking-[0.12em] text-[#9a9280]">
           END (optional)
-          <input
-            type="date"
-            value={endDate}
-            min={startDate || undefined}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="rounded-lg border border-[#2a2418] bg-[#0a100c] px-2.5 py-2 text-sm text-[#f5efe0] outline-none focus:border-[#d4af37]/50"
-          />
+          <span className="relative inline-flex items-center">
+            <CalendarIcon className="pointer-events-none absolute left-2.5 size-[15px] text-[#d4af37]" />
+            <input
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="min-w-[11.5rem] rounded-lg border border-[#2a2418] bg-[#0a100c] py-2 pl-9 pr-2.5 text-sm text-[#f5efe0] outline-none focus:border-[#d4af37]/50 [color-scheme:dark]"
+            />
+          </span>
         </label>
         <button
           type="button"
@@ -265,4 +271,22 @@ function fmt(n: string) {
   const v = Number(n);
   if (!Number.isFinite(v)) return n;
   return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+function CalendarIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2.2" />
+      <path d="M8 3.5v3.5M16 3.5v3.5M3.5 10h17" />
+    </svg>
+  );
 }
