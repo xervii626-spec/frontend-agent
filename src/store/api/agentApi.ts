@@ -387,6 +387,49 @@ export const agentApi = baseApi.injectEndpoints({
       }),
       providesTags: ["AgentLeaderboard"],
     }),
+    getAgentSummaries: build.query<
+      {
+        period: "day" | "week" | "month";
+        page: number;
+        limit: number;
+        total: number;
+        mmkPerUsd: string;
+        timezone: string;
+        items: Array<{
+          periodKey: string;
+          label: string;
+          startKey: string;
+          endKey: string;
+          totalBetMmk: string;
+          totalWinMmk: string;
+          agentResultMmk: string;
+          totalWinFeeUsd: string;
+          totalDepositFeeUsd: string;
+          totalFeeMmk: string;
+          totalDepositUsd: string;
+          betCount: number;
+          winCount: number;
+          depositCount: number;
+        }>;
+      },
+      {
+        period?: "day" | "week" | "month";
+        date?: string;
+        page?: number;
+        limit?: number;
+      }
+    >({
+      query: (params) => ({
+        url: "/agent/summaries",
+        params: {
+          period: params.period ?? "day",
+          date: params.date || undefined,
+          page: params.page ?? 1,
+          limit: params.limit ?? 20,
+        },
+      }),
+      providesTags: ["AgentSummaries"],
+    }),
     getPaymentRate: build.query<
       { mmkPerUsd: string; walletCurrency: string; displayCurrency: string },
       void
@@ -555,6 +598,7 @@ export const {
   useCreateMasterBalanceRequestMutation,
   useGetAgentBigWinsQuery,
   useGetAgentLeaderboardQuery,
+  useGetAgentSummariesQuery,
   useGetPaymentRateQuery,
   useGetPaymentMethodsQuery,
   useCreatePaymentMethodMutation,
