@@ -26,6 +26,9 @@ export type ActivityItem = {
   direction?: string;
   amountUsd: string;
   amountMmk: string;
+  feeUsd?: string | null;
+  feeMmk?: string | null;
+  feePercent?: string | null;
   gameId: number | null;
   status: string;
   statusLabel?: string;

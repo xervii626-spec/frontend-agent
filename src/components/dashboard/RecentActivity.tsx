@@ -8,7 +8,8 @@ import {
 } from "@/store/api/agentApi";
 
 const STATUS_CLASS: Record<string, string> = {
-  Settled: "bg-[rgba(22,90,50,0.55)] text-[#7dffa3] border-[#2ecc71]/35",
+  Bet: "bg-[rgba(60,50,20,0.55)] text-[#e8c547] border-[#d4af37]/35",
+  Lose: "bg-[rgba(90,40,40,0.35)] text-[#ffb4b4] border-[#e74c3c]/40",
   Win: "bg-[rgba(22,90,50,0.35)] text-[#7dffa3] border-[#2ecc71]/50",
   "Rolled back": "bg-[rgba(90,40,40,0.45)] text-[#ffb4b4] border-[#e74c3c]/40",
 };
@@ -39,11 +40,11 @@ function activityLabel(row: ActivityItem) {
   return row.kind === "Lose" ? "Bet" : row.kind;
 }
 
-function statusLabel(row: ActivityItem) {
+function statusLabel(row: ActivityItem): string | null {
   if (row.statusLabel) return row.statusLabel;
   if (row.status === "rolled_back") return "Rolled back";
   if (row.kind === "Win" || row.activity === "Win") return "Win";
-  return "Settled";
+  return null;
 }
 
 const COLUMNS: DataColumn<ActivityItem>[] = [
@@ -99,6 +100,7 @@ const COLUMNS: DataColumn<ActivityItem>[] = [
     header: "STATUS",
     render: (row) => {
       const label = statusLabel(row);
+      if (!label) return <span className="text-[#5a5248]">—</span>;
       return (
         <span
           className={`inline-flex rounded-md border px-2 py-0.5 text-[0.62rem] font-semibold tracking-wide ${
