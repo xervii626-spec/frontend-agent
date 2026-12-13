@@ -187,6 +187,7 @@ export default function SubAgentsPage() {
     if (editTarget) {
       await updateSub({
         id: editTarget.id,
+        username: values.username,
         displayName: values.displayName,
         password: values.password || undefined,
         isActive: values.isActive,

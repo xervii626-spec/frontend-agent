@@ -103,6 +103,7 @@ export const agentApi = baseApi.injectEndpoints({
       AgentPlayer,
       {
         id: number;
+        username?: string;
         nickname?: string;
         password?: string;
         country?: string;
@@ -174,6 +175,7 @@ export const agentApi = baseApi.injectEndpoints({
       unknown,
       {
         id: number;
+        username?: string;
         displayName?: string;
         password?: string;
         isActive?: boolean;
@@ -418,6 +420,7 @@ export const agentApi = baseApi.injectEndpoints({
       {
         period?: "day" | "week" | "month";
         date?: string;
+        agentId?: number;
         page?: number;
         limit?: number;
       }
@@ -427,6 +430,7 @@ export const agentApi = baseApi.injectEndpoints({
         params: {
           period: params.period ?? "day",
           date: params.date || undefined,
+          agentId: params.agentId,
           page: params.page ?? 1,
           limit: params.limit ?? 20,
         },

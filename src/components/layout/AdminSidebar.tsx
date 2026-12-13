@@ -39,12 +39,8 @@ export function AdminSidebar() {
     { href: "/player-payments", label: "PAYMENTS" },
     { href: "/methods", label: "METHODS" },
     { href: "/balance", label: "BALANCE" },
-    ...(isMaster
-      ? [
-          { href: "/summaries", label: "SUMMARIES" },
-          { href: "/sub-agents", label: "SUB-AGENTS" },
-        ]
-      : []),
+    { href: "/summaries", label: "SUMMARIES" },
+    ...(isMaster ? [{ href: "/sub-agents", label: "SUB-AGENTS" }] : []),
   ];
 
   const warmRoute = useCallback(

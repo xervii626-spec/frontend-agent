@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { DataTable, type DataColumn } from "@/components/table/DataTable";
 import { extractApiError } from "@/lib/extractApiError";
 import { useAppSelector } from "@/store/hooks";
-import { useGetAgentSummariesQuery } from "@/store/api/agentApi";
+import {
+  useGetAgentSummariesQuery,
+  useGetSubAgentsQuery,
+} from "@/store/api/agentApi";
 
 type Period = "day" | "week" | "month";
 
@@ -27,44 +29,59 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: "month", label: "MONTHLY" },
 ];
 
+/** Monday — used as min so step=7 only enables Mondays in the calendar. */
+const WEEK_MIN_MONDAY = "2020-01-06";
+
+function mondayOf(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const utc = Date.UTC(y, m - 1, d, 12);
+  const day = new Date(utc).getUTCDay() || 7; // Mon=1 … Sun=7
+  const mon = new Date(utc - (day - 1) * 86_400_000);
+  const yy = mon.getUTCFullYear();
+  const mm = String(mon.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(mon.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
+}
+
 function isMonday(iso: string) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay() === 1;
 }
 
 export default function AgentSummariesPage() {
-  const router = useRouter();
   const role = useAppSelector((s) => s.auth.agent?.role);
+  const isMaster = role === "master_agent";
   const [period, setPeriod] = useState<Period>("day");
   const [date, setDate] = useState("");
   const [appliedDate, setAppliedDate] = useState<string | undefined>();
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [dateError, setDateError] = useState<string | null>(null);
+  const [subId, setSubId] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (role && role !== "master_agent") {
-      router.replace("/dashboard");
-    }
-  }, [role, router]);
+  const { data: subsData } = useGetSubAgentsQuery(undefined, {
+    skip: !isMaster,
+  });
+  const subs = subsData?.items ?? [];
 
   const { data, isLoading, isFetching, isError, error, refetch } =
     useGetAgentSummariesQuery(
       {
         period,
         date: appliedDate,
+        agentId: isMaster ? (subId ?? undefined) : undefined,
         page: appliedDate ? 1 : page,
         limit: appliedDate ? 1 : limit,
       },
-      { skip: role !== "master_agent" },
+      { skip: !role },
     );
 
   useEffect(() => {
     setPage(1);
-  }, [period, appliedDate]);
+  }, [period, appliedDate, subId]);
 
-  const columns = useMemo<DataColumn<Row>[]>(
-    () => [
+  const columns = useMemo<DataColumn<Row>[]>(() => {
+    const cols: DataColumn<Row>[] = [
       {
         key: "label",
         header: "PERIOD",
@@ -86,43 +103,82 @@ export default function AgentSummariesPage() {
           <span className="tabular-nums text-sm">{fmt(row.totalWinMmk)}</span>
         ),
       },
-      {
-        key: "result",
-        header: "RESULT",
-        render: (row) => (
-          <span className="tabular-nums text-sm font-semibold text-[#e8c547]">
-            {fmt(row.agentResultMmk)}
-          </span>
-        ),
-      },
-      {
-        key: "fees",
-        header: "FEES MMK",
-        render: (row) => (
-          <span className="tabular-nums text-sm">{fmt(row.totalFeeMmk)}</span>
-        ),
-      },
-      {
-        key: "counts",
-        header: "B / W / D",
-        render: (row) => (
-          <span className="tabular-nums text-xs text-[#9a9280]">
-            {row.betCount}/{row.winCount}/{row.depositCount}
-          </span>
-        ),
-      },
-    ],
-    [],
-  );
+    ];
+
+    // Master only: own/downline result + fees. Sub-agents see bet/win counts only.
+    if (isMaster) {
+      cols.push(
+        {
+          key: "result",
+          header: "RESULT",
+          render: (row) => (
+            <span className="tabular-nums text-sm font-semibold text-[#e8c547]">
+              {fmt(row.agentResultMmk)}
+            </span>
+          ),
+        },
+        {
+          key: "fees",
+          header: "FEES MMK",
+          render: (row) => (
+            <span className="tabular-nums text-sm">{fmt(row.totalFeeMmk)}</span>
+          ),
+        },
+      );
+    }
+
+    cols.push({
+      key: "counts",
+      header: "B / W / D",
+      render: (row) => (
+        <span className="tabular-nums text-xs text-[#9a9280]">
+          {row.betCount}/{row.winCount}/{row.depositCount}
+        </span>
+      ),
+    });
+
+    return cols;
+  }, [isMaster]);
+
+  function onDateChange(raw: string) {
+    setDateError(null);
+    if (!raw) {
+      setDate("");
+      return;
+    }
+    if (period === "week") {
+      setDate(mondayOf(raw));
+      return;
+    }
+    if (period === "month") {
+      setDate(raw.slice(0, 7));
+      return;
+    }
+    setDate(raw);
+  }
 
   function applyDate() {
     if (!date) return;
-    if (period === "week" && !isMonday(date)) {
-      setDateError("Weekly: choose a Monday");
+    if (period === "week") {
+      const mon = mondayOf(date);
+      if (!isMonday(mon)) {
+        setDateError("Weekly: pick a Monday (week start)");
+        return;
+      }
+      setDate(mon);
+      setDateError(null);
+      setAppliedDate(mon); // API returns that Mon→Sun week
+      return;
+    }
+    if (period === "month") {
+      const month = date.slice(0, 7);
+      setDate(month);
+      setDateError(null);
+      setAppliedDate(`${month}-01`); // API returns that full month
       return;
     }
     setDateError(null);
-    setAppliedDate(period === "month" ? `${date.slice(0, 7)}-01` : date);
+    setAppliedDate(date);
   }
 
   function clearDate() {
@@ -131,8 +187,6 @@ export default function AgentSummariesPage() {
     setDateError(null);
   }
 
-  if (role && role !== "master_agent") return null;
-
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -140,7 +194,9 @@ export default function AgentSummariesPage() {
           SUMMARIES
         </h2>
         <p className="mt-1 text-sm text-[#9a9280]">
-          Downline win/lose + fees · Asia/Yangon
+          {isMaster
+            ? "Downline win/lose + fees · Asia/Yangon"
+            : "Your players · Asia/Yangon"}
           {isFetching ? " · refreshing…" : ""}
         </p>
       </div>
@@ -165,10 +221,19 @@ export default function AgentSummariesPage() {
         ))}
 
         <input
-          type="date"
+          type={period === "month" ? "month" : "date"}
           value={date}
-          onChange={(e) => setDate(e.target.value)}
+          min={period === "week" ? WEEK_MIN_MONDAY : undefined}
+          step={period === "week" ? 7 : undefined}
+          onChange={(e) => onDateChange(e.target.value)}
           className="rounded-lg border border-[#2a2418] bg-[#0a100c] px-2.5 py-2 text-sm text-[#f5efe0] outline-none focus:border-[#d4af37]/50 [color-scheme:dark]"
+          title={
+            period === "week"
+              ? "Mondays only — shows that week"
+              : period === "month"
+                ? "Pick a month — shows that month"
+                : undefined
+          }
         />
         <button
           type="button"
@@ -186,6 +251,34 @@ export default function AgentSummariesPage() {
           >
             CLEAR
           </button>
+        ) : null}
+
+        {isMaster ? (
+          <select
+            value={subId ?? ""}
+            onChange={(e) =>
+              setSubId(e.target.value ? Number(e.target.value) : null)
+            }
+            className="rounded-lg border border-[#2a2418] bg-[#0a100c] px-2.5 py-2 text-sm text-[#f5efe0] outline-none focus:border-[#d4af37]/50"
+          >
+            <option value="">All downline</option>
+            {subs.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.displayName || s.username}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        {period === "week" ? (
+          <p className="w-full text-[0.72rem] text-[#9a9280]">
+            Weekly: Mondays only · shows Mon→Sun for the chosen week
+          </p>
+        ) : null}
+        {period === "month" ? (
+          <p className="w-full text-[0.72rem] text-[#9a9280]">
+            Monthly: pick a month · shows that full month
+          </p>
         ) : null}
 
         {dateError ? (
@@ -229,4 +322,3 @@ function fmt(v: string) {
   if (!Number.isFinite(n)) return v;
   return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
-

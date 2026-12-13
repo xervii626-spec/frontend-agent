@@ -109,6 +109,7 @@ export default function AgentPlayersPage() {
     if (editTarget) {
       await updatePlayer({
         id: editTarget.id,
+        username: values.username,
         nickname: values.nickname,
         password: values.password || undefined,
         country: values.country || undefined,

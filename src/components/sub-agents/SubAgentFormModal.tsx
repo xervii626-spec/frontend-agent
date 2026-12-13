@@ -135,8 +135,8 @@ export function SubAgentFormModal({
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0] disabled:opacity-60"
-              disabled={busy || isEdit}
+              className="w-full rounded-md border border-[#3a3220] bg-[#101010] px-3 py-2.5 text-sm text-[#f5efe0]"
+              disabled={busy}
               autoComplete="off"
             />
           </label>
